@@ -1,0 +1,502 @@
+import { useKeyPress, useSet } from "ahooks"
+import { uniqBy } from "lodash"
+import React, { PropsWithChildren, useCallback, useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { GroupedVirtuoso, Virtuoso } from "react-virtuoso"
+
+import { MessagePreCheckDialog } from "~/App/Popup/MessagePreCheckDialog"
+import { MessagePreCheckDialogInfo } from "~/App/Popup/MessagePreCheckDialogInfo"
+import { FriendsViewCard, FriendsViewCardProps } from "~/App/View/FriendsViewCard"
+import { GroupsViewCard, GroupsViewCardProps } from "~/App/View/GroupsView/GroupsViewCard"
+import { Divider, EntityCard, EntityCardProps, MembersGrid, SearchInput } from "~/components"
+import { DEFAULT_FRIEND_ID } from "~/constant"
+import type { Group, IGroupChat, User } from "~/entities"
+import {
+  useCurrentForwardCardMessage,
+  useFriends,
+  useGetUserDisplayName,
+  useGroups,
+  useRecentConversations,
+  useStopPropagation,
+  messageForwardPreCheckInfo,
+} from "~/hooks"
+import { CONVERSATION_TYPE, SelectMember, SelectUserGroupItem } from "~/proto"
+import { MessageForPreCheckRes } from "~/services/java/biz-sdk/MessageService"
+import { Box, Grid } from "~/system"
+import type { EntityId } from "~/utils"
+import { matchString } from "~/utils"
+
+import { Button } from "../Button"
+import { Checkbox } from "../Checkbox"
+import { Modal } from "../Modal"
+/**
+ * 用户选择模态对话框属性，可传入除 children 外的 Modal 的属性
+ */
+export type UsersSelectionModalProps = {
+  // 默认选中的用户
+  defaultSelected?: EntityId[]
+  // 最小选中用户熟练
+  minimumSelectedUserCount?: number
+  loading?: boolean
+  addonNode?: React.ReactNode
+  onCancel: () => void
+  onConfirm: (selectMember: SelectMember[]) => void
+} & Omit<React.ComponentProps<typeof Modal>, "children">
+
+const MemoedVirtuosoItem = React.memo((props: EntityCardProps) => {
+  return (
+    <Box px={20} py={5}>
+      <EntityCard {...props} />
+    </Box>
+  )
+})
+
+/**
+ * 用户选择模态对话框
+ *
+ * @param props 用户选择模态对话框属性
+ * @returns 用户选择模态对话框节点
+ */
+export const UsersSelectionModalWithEspeciallyContent: React.FC<UsersSelectionModalProps> = ({
+  defaultSelected = [],
+  minimumSelectedUserCount = 0,
+  loading,
+  addonNode,
+  onCancel,
+  onConfirm,
+  ...modalProps
+}) => {
+  const title = "最近会话"
+  const friends = useFriends()
+  const [friendsMap, setFriendsMap] = useState<Record<EntityId, User>>({})
+
+  const [messagePreCheckVisible, setMessagePreCheckVisible] = useState(false)
+  const [messagePreCheckDialogInfo, setMessagePreCheckDialogInfo] = useState(false)
+  const [messagePreCheckInfo, setMessagePreCheckInfo] = useState<MessageForPreCheckRes[]>([])
+  const [conversationList, setConversationList] = useState<SelectMember[]>([])
+  const [sendMessageAgain, setSendMessageAgain] = useState(false)
+
+  useEffect(() => {
+    if (friends.length) {
+      setFriendsMap(
+        friends.reduce<Record<EntityId, User>>((acc, friend) => {
+          acc[friend.id] = friend
+
+          return acc
+        }, {}),
+      )
+    }
+  }, [friends.length])
+  const conversationsRecent = useRecentConversations()
+
+  const groups = useGroups()
+  const groupsMap = useMemo(() => {
+    return groups?.reduce<Record<EntityId, Group>>((acc, cur) => {
+      acc[cur.id] = cur
+
+      return acc
+    }, {})
+  }, [groups?.length])
+  // const getEntityByConversation = useGetEntityByConversation()
+
+  // 初始化拉取后不再拉取数据
+  // useLoadFriendsEffect()
+  const { t } = useTranslation()
+  const getUserDisplayName = useGetUserDisplayName()
+
+  const currentForwardCardMessage = useCurrentForwardCardMessage()
+  useKeyPress("ESC", () => onCancel && onCancel())
+
+  // 搜索框内的关键词
+  const [value, setValue] = useState<string>("")
+  const filteredFriends = useMemo<User[]>(() => {
+    if (value === "") return friends
+
+    return friends.filter(
+      ({ nickname, remarks = "", username }) =>
+        matchString(username, value) || matchString(nickname, value) || matchString(remarks, value),
+    )
+  }, [friends, value])
+  const filteredGroups = useMemo<Group[]>(() => {
+    if (value === "") return groups
+
+    return groups.filter(({ name }) => matchString(name, value))
+  }, [groups, value])
+
+  const showConversation = useMemo(() => !value, [value])
+
+  // 最近会话
+  const recentConversations = useMemo(() => {
+    if (conversationsRecent.length) {
+      return conversationsRecent
+        .filter((conversation) => {
+          return (
+            conversation &&
+            ![
+              DEFAULT_FRIEND_ID.SYSTEM_ANOUNCEMENT,
+              DEFAULT_FRIEND_ID.MASS_MAILING_ASSISTANT,
+              DEFAULT_FRIEND_ID.GROUP_ASSISTANT,
+            ].includes((conversation.targetId || conversation.id) as string)
+          )
+        })
+        .reduce<Array<User | IGroupChat>>((pre, item) => {
+          if (item.type === CONVERSATION_TYPE.GROUP) {
+            if (!Array.isArray(groupsMap) && groupsMap[item.targetId]) {
+              pre.push(groupsMap[item.targetId])
+            }
+          }
+
+          if (friendsMap[item.targetId]) {
+            pre.push(friendsMap[item.targetId])
+          }
+
+          return pre
+        }, [])
+    }
+
+    return []
+  }, [conversationsRecent.length, groupsMap, friendsMap])
+
+  const onChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setValue(e.target.value)
+  }, [])
+
+  // 当前选中的用户
+  const [selectedUserIds, { add: addUserId, remove: removeUserId }] = useSet<EntityId>([...defaultSelected])
+  const selectedUsers = useMemo(() => {
+    return [...friends, ...groups].filter(({ id }) => selectedUserIds.has(id))
+  }, [selectedUserIds.size, friends.length, groups.length])
+
+  const selectedItems: SelectMember[] | undefined = useMemo(() => {
+    return (
+      recentConversations &&
+      uniqBy(
+        [
+          ...selectedUsers.map((item: User | IGroupChat) => {
+            const { id, avatar } = item
+
+            return {
+              id,
+              avatar,
+              type: "name" in item ? CONVERSATION_TYPE.GROUP : CONVERSATION_TYPE.FRIEND,
+              title: getUserDisplayName(item as User) || (item as IGroupChat)?.name,
+            }
+          }),
+        ],
+        "id",
+      )
+    )
+  }, [getUserDisplayName, selectedUserIds, selectedUsers, recentConversations.length])
+  // 用户网格删除用户
+  const onDelete = (id: EntityId) => () => {
+    removeUserId(id)
+  }
+
+  const handleCancel = () => {
+    onCancel()
+  }
+
+  const selectedUsersWithoutDefaultSelected = useMemo(
+    () => selectedItems?.filter(({ id }) => !defaultSelected.includes(id)) as SelectMember[],
+    [defaultSelected, selectedItems],
+  )
+  // 确认选择用户
+  const onSelectConfirm = async (sendMessageAgain?: boolean) => {
+    const selectUsers = sendMessageAgain ? conversationList : selectedUsersWithoutDefaultSelected
+    const res = await messageForwardPreCheckInfo(selectUsers)
+
+    if (res.length) {
+      setMessagePreCheckVisible(true)
+      setMessagePreCheckInfo((data: MessageForPreCheckRes[]) => {
+        const result = data
+          .concat(res)
+          .reduce((acc, curr) => {
+            const keyId = curr.dialogInfo.dialogId
+
+            if (!acc.has(keyId)) {
+              acc.set(keyId, curr)
+            }
+
+            return acc
+          }, new Map())
+          .values()
+
+        return Array.from(result)
+      })
+      const targetIds: string[] = [] // 异常信息Id
+      res.forEach((item) => targetIds.push(String(item.dialogInfo.dialogId)))
+      const result = selectUsers.filter(
+        (item) => !targetIds.includes(String(item.id || (item as SelectMember & { targetId: string }).targetId || "")),
+      )
+      setConversationList(result) // 过滤会话消息
+
+      return
+    } else {
+      setMessagePreCheckVisible(false)
+      setConversationList([])
+    }
+
+    await onConfirm(selectUsers as SelectMember[])
+    setConversationList([])
+  }
+
+  // 继续发送
+  const goSend = () => {
+    setMessagePreCheckVisible(false)
+    onSelectConfirm(true)
+  }
+
+  const toggleSelectFriend = (id: EntityId | string) => {
+    if (selectedUserIds.has(id)) {
+      removeUserId(id)
+    } else {
+      addUserId(id)
+    }
+  }
+
+  const toggleSelectFriendWithoutSP = useStopPropagation((e, id) => {
+    toggleSelectFriend(id)
+  })
+
+  const itemContentRenderer = useCallback(
+    (_index: number) => {
+      if (!recentConversations) return
+      // const target = getEntityByConversation(detailedConversations[_index])
+      // const { id } = detailedConversations[_index]
+
+      const target = recentConversations[_index]
+
+      if (!target) return
+
+      return (
+        <MemoedVirtuosoItem
+          key={target.id}
+          entity={{
+            id: target.id,
+            username: "name" in target ? target.name || "" : target.nickname,
+            nickname: "name" in target ? target.name || "" : target.nickname,
+            avatar: target.avatar,
+          }}
+          avatarNodeProps={{ size: 28 }}
+          centerGridProps={{ justifyContent: "center" }}
+          sx={{ cursor: "pointer" }}
+          onClick={(e) => toggleSelectFriendWithoutSP(e, target.id)}
+          cardAddonNode={
+            <Checkbox checked={selectedUserIds.has(target.id)} disabled={defaultSelected.includes(target.id)} />
+          }
+        />
+      )
+    },
+    [recentConversations.length, selectedUserIds, defaultSelected, toggleSelectFriendWithoutSP],
+  )
+  const MemoedGroupItem = React.memo((props: PropsWithChildren) => (
+    <Box py={6} bgcolor="common.background">
+      <Grid color="common.foreground" typography="common" mx={20}>
+        {props.children}
+      </Grid>
+    </Box>
+  ))
+  const groupsData = {
+    groups: [t("联系人"), t("分享名片选择群聊")],
+    groupsCount: [filteredFriends.length, filteredGroups.length],
+    data: [filteredFriends, filteredGroups],
+  }
+
+  const GroupMemoedFriendsViewCard = React.memo((props: FriendsViewCardProps) => (
+    <Box py={8} mx={20}>
+      <FriendsViewCard {...props} />
+    </Box>
+  ))
+  const GroupMemoedGroupsViewCard = React.memo((props: GroupsViewCardProps) => (
+    <Box py={8} mx={20}>
+      <GroupsViewCard {...props} />
+    </Box>
+  ))
+
+  const groupItemContentRenderer = useCallback(
+    (index: number, groupIndex: number) => {
+      if (!groupIndex) {
+        const user = groupsData.data[groupIndex][index] as User
+
+        return (
+          <GroupMemoedFriendsViewCard
+            key={user.id}
+            user={user}
+            onClick={(e) => toggleSelectFriendWithoutSP(e, user.id)}
+            cardAddonNode={
+              <Checkbox checked={selectedUserIds.has(user.id)} disabled={defaultSelected.includes(user.id)} />
+            }
+          />
+        )
+      } else {
+        const group = groupsData.data[groupIndex][index - filteredFriends.length] as Group
+
+        return (
+          <GroupMemoedGroupsViewCard
+            key={group.id}
+            group={group}
+            onClick={(e) => toggleSelectFriendWithoutSP(e, group.id)}
+            cardAddonNode={
+              <Checkbox checked={selectedUserIds.has(group.id)} disabled={defaultSelected.includes(group.id)} />
+            }
+          />
+        )
+      }
+    },
+    [
+      showConversation,
+      groupsData.data,
+      GroupMemoedFriendsViewCard,
+      selectedUserIds,
+      defaultSelected,
+      toggleSelectFriendWithoutSP,
+      filteredFriends.length,
+      GroupMemoedGroupsViewCard,
+    ],
+  )
+  const groupContentRenderer = (index: number) => (
+    <MemoedGroupItem>
+      <Grid color={"#666"} fontSize={12}>
+        {groupsData.groups[index]}
+      </Grid>
+    </MemoedGroupItem>
+  )
+
+  return (
+    <>
+      <Modal
+        width={560}
+        height={420}
+        placementX="CENTER"
+        placementY="MIDDLE"
+        display="flex"
+        {...modalProps}
+        sx={{
+          // background,
+          "& #layout-panel": {
+            bgcolor: "common.background",
+          },
+          "& #layout-view": {
+            bgcolor: "common.background",
+          },
+          "& ::-webkit-scrollbar": {
+            width: 6,
+          },
+          "& ::-webkit-scrollbar-thumb": {
+            bgcolor: "scrollbar.backgroundThumb",
+            borderRadius: 3,
+          },
+        }}
+      >
+        <Grid container flexShrink={0} flexDirection="column" flexWrap="nowrap" width={280}>
+          <Grid container px={20} pt={16} pb={10}>
+            <SearchInput placeholder={t("消息转发用户搜索占位符")} onChange={onChange} />
+          </Grid>
+          {showConversation ? (
+            <Grid
+              container
+              flexShrink={0}
+              alignItems="center"
+              height={40}
+              pl={20}
+              color="common.foreground"
+              bgcolor="shareUsersSelectionModal.background"
+              typography="common"
+              boxShadow="inset 0 -0.5px 0 #00000015"
+            >
+              {t(title)}
+            </Grid>
+          ) : null}
+
+          {showConversation ? (
+            <Grid container flexGrow={1} flexWrap="nowrap" flexDirection="column" sx={{ overflowY: "auto" }}>
+              <Virtuoso
+                key={"flat"}
+                fixedItemHeight={48}
+                itemContent={itemContentRenderer}
+                totalCount={recentConversations.length}
+              />
+            </Grid>
+          ) : (
+            <Grid container flexGrow={1} flexWrap="nowrap" flexDirection="column" sx={{ overflowY: "auto" }}>
+              <GroupedVirtuoso
+                key={"grouped"}
+                groupCounts={groupsData.groupsCount}
+                groupContent={groupContentRenderer}
+                fixedItemHeight={48}
+                itemContent={groupItemContentRenderer}
+              />
+            </Grid>
+          )}
+        </Grid>
+        <Grid
+          container
+          flexGrow={1}
+          flexDirection="column"
+          flexWrap="nowrap"
+          borderLeft={1}
+          borderColor="shareUsersSelectionModal.border"
+        >
+          <Grid
+            container
+            flexShrink={0}
+            alignItems="center"
+            justifyContent="space-between"
+            height={50}
+            pl={19}
+            pr={20}
+            color="common.foreground"
+            bgcolor="shareUsersSelectionModal.background"
+            typography="common"
+          >
+            {t("用户选择对话框已选择标题")}
+            <Grid color="text.foreground" typography="smaller">
+              {t(`选择人数格式化_${selectedUserIds.size === 1 ? "单数" : "复数"}`, { count: selectedUserIds.size })}
+            </Grid>
+          </Grid>
+          <Grid flexGrow={1} px={20} pt={27} sx={{ overflowY: "auto" }}>
+            {selectedItems && (
+              <MembersGrid defaultSelected={defaultSelected} members={selectedItems} gap={24} onDelete={onDelete} />
+            )}
+          </Grid>
+          <Grid pl={36} pr={20} py={20}>
+            <Grid>{addonNode}</Grid>
+            <Divider />
+            <Grid container justifyContent="flex-end" gap={20}>
+              <Button color="SECONDARY" onClick={handleCancel}>
+                {t("取消")}
+              </Button>
+              <Button
+                color="PRIMARY"
+                onClick={() => onSelectConfirm()}
+                disabled={
+                  loading ||
+                  (minimumSelectedUserCount !== undefined &&
+                    selectedUsersWithoutDefaultSelected &&
+                    selectedUsersWithoutDefaultSelected.length < minimumSelectedUserCount)
+                }
+              >
+                {t("确定")}
+              </Button>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Modal>
+      {messagePreCheckVisible && (
+        <MessagePreCheckDialog
+          onClose={() => setMessagePreCheckVisible(false)}
+          goSend={goSend}
+          goException={() => setMessagePreCheckDialogInfo(true)}
+        />
+      )}
+      {messagePreCheckDialogInfo && (
+        <MessagePreCheckDialogInfo
+          onClose={() => {
+            setMessagePreCheckDialogInfo(false)
+          }}
+          messagePreCheckInfo={messagePreCheckInfo}
+        />
+      )}
+    </>
+  )
+}

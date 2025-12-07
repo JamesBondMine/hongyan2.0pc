@@ -1,0 +1,29 @@
+{
+  "appId": "com.zhuqingting.im",
+  "directories": {
+    "output": "./src-electron/dist/",
+    "app": "./dist"
+  },
+  "artifactName": "${productName}-v${version}-${os}-${arch}.${ext}",
+  "mac": {
+    "target": ["dmg"],
+    "icon": "./src-electron/icons/icon.icns",
+    "identity": "mingqing wu (A8JJ28CX2A)"
+  },
+  "afterSign": "./src-electron/src/notarize.cjs",
+  "win": {
+    "target": ["nsis"],
+    "icon": "./src-electron/icons/icon.ico"
+  },
+  "nsis": {
+    "allowToChangeInstallationDirectory": true,
+    "oneClick": false
+  },
+  "files": ["**/*", "!**/{.DS_Store,.git,.hg,.svn,CVS,RCS,SCCS,.gitignore,.gitattributes}", "ffmpeg-core/**/*"],
+  "asarUnpack": [
+    "./node_modules/node-notifier/**/*",
+    "./notifications/NotificationMulti.wav",
+    "./notifications/logger.cjs",
+    "./ffmpeg-core/**/*"
+  ]
+}

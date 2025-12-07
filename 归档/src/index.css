@@ -1,0 +1,51 @@
+@import "@livekit/components-styles";
+
+/* *::-webkit-scrollbar {
+  height: 6px;
+  width: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #b6b7b9;
+} */
+
+body {
+  overflow-y: hidden;
+}
+
+#root {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  font-family: "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK HK", sans-serif;
+  -webkit-font-smoothing: subpixel-antialiased;
+  user-select: none;
+  border-radius: 10px;
+}
+
+.selectable-text {
+  user-select: text !important;
+}
+
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.VirtuosoGridItem {
+  width: 25%;
+}
+.MobileVirtuosoGridItem {
+  width: 20%;
+}
+.VirtuosoGridList {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 20px;
+}

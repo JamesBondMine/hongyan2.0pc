@@ -1,0 +1,91 @@
+const { DataTypes } = require("sequelize")
+const { BaseService } = require("../baseService.cjs")
+
+class Service extends BaseService {
+  constructor(localDB) {
+    super(localDB, "invitationsDB", {
+      id: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        primaryKey: true,
+      },
+      // hash索引 唯一值
+      hashKey: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
+      // 被邀请的人注销状态
+      beDisableStatus: DataTypes.SMALLINT,
+      // 被邀请者角色Id
+      beRoleId: DataTypes.SMALLINT,
+      // 请求状态 0: 申请中 1:已通过 2:已过期
+      beStatus: DataTypes.SMALLINT,
+      // 通过好友申请的时间戳
+      beTime: DataTypes.STRING,
+      // 被邀请人用户头像
+      beUserAvatar: DataTypes.STRING,
+      // 被邀请人用户昵称
+      beUserNickname: DataTypes.STRING,
+      // 被邀清人好友ID
+      beUserUid: DataTypes.STRING,
+      // 好友邀请过期的时间戳
+      expireTime: DataTypes.STRING,
+      // 添加方式
+      friendAddType: DataTypes.SMALLINT,
+      // 发起邀请的人注销状态
+      fromDisableStatus: DataTypes.SMALLINT,
+      // 发起者角色Id
+      fromRoleId: DataTypes.SMALLINT,
+      // 用户头像
+      fromUserAvatar: DataTypes.STRING,
+      // 发起邀请的人的id
+      fromUserUid: DataTypes.STRING,
+      // 头像挂件
+      headWearUrl: DataTypes.STRING,
+      // 用户昵称
+      nickname: DataTypes.STRING,
+      // 角色名称
+      roleName: DataTypes.STRING,
+      // 英文角色名称
+      roleNameEn: DataTypes.STRING,
+      // 添加IP
+      sendIp: DataTypes.STRING,
+      // 发送好友申请的时间戳
+      sendTime: DataTypes.STRING,
+      // 用户ID,当前用户
+      userUid: DataTypes.STRING,
+      // 已读时间
+      readTime: DataTypes.STRING,
+      // 删除时间
+      delTime: DataTypes.STRING,
+    })
+  }
+
+  // 批量更新
+  async updateMany(data) {
+    return super.updateMany(data, [
+      "beDisableStatus",
+      "beRoleId",
+      "beStatus",
+      "beTime",
+      "beUserAvatar",
+      "beUserNickname",
+      "beUserUid",
+      "expireTime",
+      "friendAddType",
+      "fromDisableStatus",
+      "fromRoleId",
+      "fromUserAvatar",
+      "fromUserUid",
+      "headWearUrl",
+      "nickname",
+      "roleName",
+      "roleNameEn",
+      "sendIp",
+      "sendTime",
+      "userUid",
+    ])
+  }
+}
+
+module.exports = { Service }

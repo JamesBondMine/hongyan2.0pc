@@ -1,0 +1,39 @@
+/**
+ * 返回好友邀请列表
+ *
+ * @returns 好友邀请列表
+ */
+// export const useInvitations = () => {
+//   const Invitations = useUserModel("userNotifications")
+//   // const invitations = Object.values(Invitations).filter(Boolean) as Invitation[]
+
+//   const invitationList = useMemo(() => {
+//     return Object.values(Invitations)
+//       .filter(Boolean)
+//       .sort(({ expireTime: left }, { expireTime: right }) => new Date(right).getTime() - new Date(left).getTime())
+//   }, [Invitations])
+
+//   return invitationList
+// }
+
+/**
+ * 返回收到的好友邀请数
+ *
+ * @returns 收到的好友邀请数
+ */
+// export const useIncomingInvitationsCount = () => {
+// 虽然想用当前时间作为已读逻辑处理，但是当前时间需要按逻辑定义存储，这么做不合理
+// const InvitationsNum = useUserModel("userNotifications")
+
+// return InvitationsNum
+// const readList = useUserModel("readList") || []
+
+// const invitations = Object.values(Invitations).filter(Boolean) as Invitation[]
+// const currentTimestamp = parseInt(localStorage.current_time)
+
+// return invitations.filter(
+//   ({ fromUserUid, accepted, sendTimeAt }) =>
+//     fromUserUid !== session.userId && !accepted && currentTimestamp < sendTimeAt,
+// ).length
+// return Object.values(Invitations).filter((e) => !readList.includes(e.id)).length
+// }

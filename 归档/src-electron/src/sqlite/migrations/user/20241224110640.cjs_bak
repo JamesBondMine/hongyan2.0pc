@@ -1,0 +1,16 @@
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { DataTypes } = require("sequelize")
+
+module.exports = {
+  up: async (queryInterface) => {
+    try {
+      // conversationsDB 表中添加 clearUnReadTime
+      await queryInterface.addColumn("conversationsDBs", "clearUnReadTime", {
+        type: DataTypes.INTEGER,
+        defaultValue: 0,
+      })
+    } catch (e) {
+      console.log(e.message)
+    }
+  },
+}

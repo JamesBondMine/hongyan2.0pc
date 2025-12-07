@@ -1,0 +1,27 @@
+.svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+.svg-icon > svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+}
+
+.svg-icon > * {
+  line-height: 1;
+}
+
+@keyframes loadingCircle {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.svg-icon__spin {
+  animation: loadingCircle 1s infinite linear;
+}

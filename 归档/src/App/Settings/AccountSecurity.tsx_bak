@@ -1,0 +1,305 @@
+import { useRequest, useToggle } from "ahooks"
+import { useCallback, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { useNavigate } from "react-router"
+import Storage from "store"
+
+import { Toasts } from "~/App/Login/Toasts"
+import { ReactComponent as RightClickIcon } from "~/App/View/assets/icon-right-click.svg"
+import { IconButton } from "~/components"
+import NewFormInput from "~/components/NewFormInput"
+import { OssStorage } from "~/constant"
+import { useFlashToast, useIsMobileSize, useSwitchConversation } from "~/hooks"
+import { auth, login } from "~/services"
+import { EUsernameType } from "~/services/api"
+import { session } from "~/session"
+import { Box, Grid } from "~/system"
+import { deletedDB, passwordPattern1, passwordPattern2, passwordTypePattern, resizeElectronMinWindow } from "~/utils"
+import { isShowErrorMessage } from "~/utils/service"
+import { useWebSocket } from "~/websocket"
+
+import { ConfirmationModal, StyleSection, TopBack } from "./components"
+
+/**
+ * 账号与安全
+ *
+ * @returns 账号与安全节点
+ */
+
+const INIT_FIELDS = { password: "", newPassword: "", confirmPassword: "" }
+
+export const AccountSecurity: React.FC = () => {
+  const { t } = useTranslation()
+  const isMobile = useIsMobileSize()
+  const { close } = useWebSocket()
+  const initAppData = Storage.get(OssStorage.HTTP_NETWORK) ? Storage.get(OssStorage.HTTP_NETWORK).data : null
+
+  const [showInputPasswordModal, { setLeft: closeModal, setRight: openModal }] = useToggle(false)
+  const [showChangePasswordModal, { setLeft: closeChangePasswordModal, setRight: openChangePasswordModal }] =
+    useToggle(false)
+  const [showDeletedAccountModal, { setLeft: closeDeletedModal, setRight: openDeletedModal }] = useToggle(false)
+
+  const [verifyPassword, setVerifyPassword] = useState<string>("")
+
+  const [fields, setFields] = useState(INIT_FIELDS)
+
+  const passwordRules = useMemo(() => {
+    return [
+      { pattern: passwordPattern1, msg: t("密码长度6-16") },
+      { pattern: passwordPattern2, msg: t("密码须包含字母、数字") },
+    ]
+  }, [])
+
+  const passwordRemindMsg =
+    initAppData?.checkEnglishSymbol === "true"
+      ? t("密码至少6个字符，同时包含字母、数字、符号")
+      : t("密码至少6个字符，不能全是字母或数字")
+
+  const [matchMsg, setMatchMsg] = useState<{ isPass: boolean; msg?: string }>({ isPass: true })
+
+  const onPasswordChange = useCallback(
+    (name: keyof typeof fields) => (val: string) => {
+      setFields({
+        ...fields,
+        [name]: val,
+      })
+    },
+    [fields],
+  )
+
+  const onClickCancel = () => {
+    closeModal()
+    closeChangePasswordModal()
+    setMatchMsg({ isPass: true })
+    setFields(INIT_FIELDS)
+  }
+
+  const flashToast = useFlashToast()
+
+  const onConfirm = useCallback(async () => {
+    try {
+      if (await auth.checkPassword(fields.password)) {
+        openChangePasswordModal()
+      } else {
+        flashToast(t("密码错误，请重新输入"))
+      }
+    } catch (error: any) {
+      if (isShowErrorMessage(error)) {
+        flashToast(error.message)
+      }
+
+      return
+    }
+  }, [fields, flashToast, t, openChangePasswordModal])
+
+  const onConfirmPassword = async () => {
+    let patternMessage: string
+
+    const isPass = passwordRules.every((rule) => {
+      const bool = rule.pattern.test(fields.newPassword)
+
+      if (!bool) {
+        patternMessage = rule.msg
+      }
+
+      return bool
+    })
+
+    if (!isPass) {
+      flashToast(patternMessage!)
+
+      return
+    }
+
+    if (fields.newPassword !== fields.confirmPassword) {
+      flashToast(t("两次密码输入不一致"))
+
+      return
+    }
+
+    try {
+      await auth.updatePassword(fields.newPassword)
+      flashToast(t("修改成功"))
+      onClickCancel()
+      close()
+      session.signOut()
+      resizeElectronMinWindow()
+      navigate("/login")
+    } catch (error: any) {
+      if (isShowErrorMessage(error)) {
+        flashToast(error.message)
+      }
+
+      return
+    }
+  }
+
+  // 删除账号相关操作
+  const navigate = useNavigate()
+  const switchConversation = useSwitchConversation()
+  const { run: deletedAccount } = useRequest(login.accountClose, {
+    manual: true,
+    onSuccess: () => {
+      deletedDB(session.userId)
+      switchConversation(undefined)
+      session.signOut()
+
+      resizeElectronMinWindow()
+      navigate("/login")
+    },
+    onError: (error: any) => {
+      if (isShowErrorMessage(error)) {
+        flashToast(error.message)
+      }
+    },
+  })
+
+  // 删除账号验证密码
+  const onVerifyPassword = (val: string) => setVerifyPassword(val)
+
+  // 点击删除账号
+  const onDeletedAccount = () => {
+    const params = {
+      loginType: EUsernameType.ACCOUNT,
+      loginInfo: session.username,
+      password: verifyPassword,
+    }
+    deletedAccount(params)
+  }
+
+  return (
+    <StyleSection>
+      <TopBack title={t("账号与安全")} />
+      <Grid container color="accountSecurity.foreground" flexDirection="column" px={20}>
+        <Grid
+          typography="accountSecurityViewTitle"
+          container
+          alignItems="center"
+          height={52}
+          justifyContent="space-between"
+          fontSize={14}
+          sx={{ cursor: "pointer" }}
+          onClick={openModal}
+        >
+          {t("修改登录密码")}
+          <IconButton iconNode={<RightClickIcon />} />
+        </Grid>
+        <Grid
+          sx={{ cursor: "pointer" }}
+          container
+          alignItems="center"
+          justifyContent="space-between"
+          height={52}
+          fontSize={14}
+          onClick={openDeletedModal}
+        >
+          {t("注销账户")}
+          <IconButton iconNode={<RightClickIcon />} />
+        </Grid>
+        {showDeletedAccountModal && (
+          <ConfirmationModal
+            width={isMobile ? 280 : 320}
+            confirmButtonColor="ERROR"
+            title={t("删除账号验证密码")}
+            confirmText={t("删除账号")}
+            onCancel={() => {
+              setVerifyPassword("")
+              closeDeletedModal()
+            }}
+            onConfirm={onDeletedAccount}
+            leftButtonProps={{
+              style: { minWidth: "116px" },
+            }}
+            rightButtonProps={{
+              style: { minWidth: "116px" },
+            }}
+          >
+            <NewFormInput
+              value={verifyPassword}
+              onChange={onVerifyPassword}
+              placeholder={t("删除账号验证密码占位符")}
+            />
+          </ConfirmationModal>
+        )}
+        {showInputPasswordModal && (
+          <ConfirmationModal
+            width={isMobile ? 280 : 320}
+            onCancel={onClickCancel}
+            leftButtonProps={{
+              style: { minWidth: "116px" },
+            }}
+            rightButtonProps={{
+              style: { minWidth: "116px" },
+            }}
+            onConfirm={!showChangePasswordModal ? onConfirm : onConfirmPassword}
+            title={t("输入密码")}
+          >
+            <Grid>
+              {!showChangePasswordModal && (
+                <NewFormInput
+                  type="password"
+                  placeholder={t("请输入原密码")}
+                  minLength={6}
+                  maxLength={20}
+                  value={fields.password}
+                  onChange={onPasswordChange("password")}
+                />
+              )}
+              {showChangePasswordModal && (
+                <Grid container flexDirection="column" gap={12}>
+                  <Box>
+                    <NewFormInput
+                      type="password"
+                      placeholder={t("请输入新密码")}
+                      minLength={6}
+                      maxLength={20}
+                      value={fields.newPassword}
+                      onChange={(val) => {
+                        if (passwordTypePattern.test(val)) {
+                          onPasswordChange("newPassword")(val)
+                        }
+
+                        const isMatch = passwordRules.every((rule) => {
+                          const bool = rule.pattern.test(val)
+
+                          if (!bool) {
+                            setMatchMsg({ isPass: false, msg: rule.msg })
+                          }
+
+                          return bool
+                        })
+
+                        if (!isMatch) return
+
+                        setMatchMsg({ isPass: true })
+                      }}
+                    />
+                    {matchMsg.isPass ? null : (
+                      <Box ml={2} fontSize={12} color="#ff4d4f">
+                        {matchMsg.msg}
+                      </Box>
+                    )}
+                  </Box>
+
+                  <NewFormInput
+                    type="password"
+                    placeholder={t("请确认密码")}
+                    minLength={6}
+                    maxLength={20}
+                    value={fields.confirmPassword}
+                    onChange={onPasswordChange("confirmPassword")}
+                  />
+
+                  <Box mt={-4} ml={4} sx={{ fontSize: 12, color: "#2E3033" }}>
+                    {passwordRemindMsg}
+                  </Box>
+                </Grid>
+              )}
+            </Grid>
+          </ConfirmationModal>
+        )}
+      </Grid>
+      <Toasts />
+    </StyleSection>
+  )
+}

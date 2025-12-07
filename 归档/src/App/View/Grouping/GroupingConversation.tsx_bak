@@ -1,0 +1,10 @@
+import { ChatView } from "../ChatView/ChatView"
+
+export const GroupingConversation = () => {
+  return (
+    <>
+      <ChatView />
+    </>
+  )
+}
+//  <EmptyChatView />

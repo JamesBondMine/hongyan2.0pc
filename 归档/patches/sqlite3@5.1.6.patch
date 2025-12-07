@@ -1,0 +1,14 @@
+diff --git a/binding.gyp b/binding.gyp
+index 20d418b3c635b99b9ff9311b8feb7e1d50b60b58..fa20fd1ca0f20221e9f254df74e7e3d2beb91d4b 100644
+--- a/binding.gyp
++++ b/binding.gyp
+@@ -2,7 +2,8 @@
+   "includes": [ "deps/common-sqlite.gypi" ],
+   "variables": {
+       "sqlite%":"internal",
+-      "sqlite_libname%":"sqlite3"
++      "sqlite_libname%":"sqlite3",
++      "openssl_fips": ""
+   },
+   "targets": [
+     {

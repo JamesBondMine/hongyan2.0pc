@@ -1,0 +1,48 @@
+import { useTranslation } from "react-i18next"
+
+import { Button, Divider, UserDialog } from "~/components"
+import { useAcceptInvitation, useAcceptInvitationDialog, useUnsetAcceptInvitationDialog } from "~/hooks"
+import { Grid } from "~/system"
+
+/**
+ * 发送好友邀请对话框
+ *
+ * @returns 发送好友邀请对话框节点
+ */
+export const AcceptInvitationDialog: React.FC = () => {
+  const { t } = useTranslation()
+
+  const acceptInvitationDialog = useAcceptInvitationDialog()
+  const unsetAcceptInvitationDialog = useUnsetAcceptInvitationDialog()
+  const acceptInvitation = useAcceptInvitation(acceptInvitationDialog?.entity)
+
+  if (!acceptInvitationDialog) {
+    return null
+  }
+
+  const { entity: user, ...acceptInvitationDialogProps } = acceptInvitationDialog
+
+  if (!user) {
+    return null
+  }
+
+  return (
+    <UserDialog
+      user={user}
+      actionNode={
+        <Grid container={true} justifyContent="center" gap={20} pb={20}>
+          <Button color="SECONDARY" onClick={unsetAcceptInvitationDialog}>
+            {t("取消")}
+          </Button>
+          <Button color="PRIMARY" onClick={acceptInvitation}>
+            {t("通过验证")}
+          </Button>
+        </Grid>
+      }
+      onClickAway={unsetAcceptInvitationDialog}
+      {...acceptInvitationDialogProps}
+    >
+      <Divider />
+    </UserDialog>
+  )
+}

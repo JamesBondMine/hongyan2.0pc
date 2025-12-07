@@ -1,0 +1,388 @@
+import { useKeyPress } from "ahooks"
+import React, { ReactNode, startTransition, useCallback, useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
+import Storage from "store"
+
+import { USER_SELECTION_FORM_TYPE } from "~/constant"
+import { Group, User, UserDisableStatus } from "~/entities"
+import { useFlashToast, useGetUserDisplayName, useGroupChat, useGroupings, useRecentSessionGroups } from "~/hooks"
+import { useAppSelector } from "~/store"
+import { Grid } from "~/system"
+import { EntityId, getUserMergeNoRepeat } from "~/utils"
+
+import { Button } from "./Button"
+import { MembersGridList } from "./MembersGridList"
+import { MobileActionTitle } from "./MobileActionTitle"
+import { Modal } from "./Modal"
+import { SearchInput } from "./SearchInput"
+import { SelectionUserGroup, UserGroupType } from "./SelectionUserGroup"
+
+export type userAddDataType = {
+  type: string
+  num: number
+}
+/**
+ * 用户选择模态对话框属性，可传入除 children 外的 Modal 的属性
+ */
+export type UsersSelectionModalProps = {
+  // 弹窗触发的来源:USER_SELECTION_FORM_TYPE
+  formType?: number
+  // 群组列表
+  groups?: Group[]
+  // 选择人员最大限制 (新增人员 排除已有成员)
+  userAddType?: userAddDataType
+  // 标题
+  title: string
+  navTitle?: string
+  // 用户列表
+  users: User[]
+  // 默认选中的用户
+  defaultSelected?: EntityId[]
+  // 删除用户数据
+  deluser?: User[]
+  // 最小选中用户数量
+  minimumSelectedUserCount?: number
+  // 点击确定回调
+  onConfirm(users: User[]): void
+  // 点击取消回调
+  onCancel(): void
+  addonNode?: ReactNode
+  loading?: boolean
+} & Omit<React.ComponentProps<typeof Modal>, "children">
+
+/**
+ * 用户选择模态对话框
+ *
+ * @param props 用户选择模态对话框属性
+ * @returns 用户选择模态对话框节点
+ */
+export const UsersSelectionModal: React.FC<UsersSelectionModalProps> = ({
+  title,
+  navTitle,
+  users,
+  userAddType,
+  formType,
+  groups,
+  defaultSelected = [],
+  deluser = [],
+  minimumSelectedUserCount,
+  onConfirm,
+  onCancel,
+  addonNode,
+  loading,
+  ...modalProps
+}) => {
+  // 初始化拉取后不再拉取数据
+  // useLoadFriendsEffect()
+  const { t } = useTranslation()
+  const { isPlatformMobile } = useAppSelector((state) => state.app)
+  const getUserDisplayName = useGetUserDisplayName()
+  useKeyPress("ESC", () => onCancel && onCancel())
+  const toast = useFlashToast()
+
+  // 分组数据源
+  const groupingsData = useGroupings()
+  // 最近会话
+  const recentSessionGroups = useRecentSessionGroups(formType)
+  // 群聊数据
+  const groupChatData = useGroupChat()
+  // 所有数据源
+  const [groupUsersDatas, setGroupUsersDatas] = useState<UserGroupType[]>([])
+
+  useEffect(() => {
+    const obj: Record<string, true> = {}
+    users.forEach((x) => {
+      if (x.disableStatus !== UserDisableStatus.ACCOUNT_CANCELLATIONS) {
+        obj[x.id] = true
+      }
+    })
+
+    const effectiveRecentSessionGroups = {
+      ...recentSessionGroups,
+      children: recentSessionGroups.children.filter((x) => x.type !== "FRIEND" || obj[x.id]),
+    }
+    const arr =
+      formType === 1
+        ? [effectiveRecentSessionGroups, groupChatData, ...groupingsData]
+        : [effectiveRecentSessionGroups, ...groupingsData]
+    setGroupUsersDatas([...arr])
+  }, [groupingsData.length, groupChatData.length, recentSessionGroups?.length, formType, users])
+
+  // 搜索框内的关键词
+  const [searchValue, setSearchValue] = useState<string>("")
+  const onChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    startTransition(() => {
+      setSearchValue(e.target.value)
+    })
+  }, [])
+
+  // 当前选中的用户
+  const [selectedUserIds, setSelectedUserIds] = useState<EntityId[]>([...defaultSelected])
+
+  // 用户网格删除用户
+  const unSelect = useCallback(
+    (userId: EntityId) => () => {
+      const arr = selectedUserIds.filter((item) => item !== userId)
+      setSelectedUserIds([...arr])
+    },
+    [selectedUserIds],
+  )
+
+  const integratedData = useMemo(() => {
+    const arr: {
+      disableStatus: UserDisableStatus | undefined
+      id: EntityId
+      avatar: string
+      title: string
+    }[] = []
+    const selectedUserIdsSet: Set<EntityId> = new Set()
+    selectedUserIds.forEach((id) => {
+      selectedUserIdsSet.add(id)
+    })
+    users.forEach((user) => {
+      if (selectedUserIdsSet.has(user.id)) {
+        arr.push({
+          disableStatus: user.disableStatus,
+          id: user.id,
+          avatar: user.avatar,
+          title: getUserDisplayName(user),
+        })
+      }
+    })
+
+    // 群组集合
+    const newSelectGroupChats: {
+      id: EntityId
+      avatar: string
+      title: string
+    }[] = []
+
+    groups?.forEach((group) => {
+      if (selectedUserIdsSet.has(group.id)) {
+        newSelectGroupChats.push({
+          id: group.id,
+          avatar: group.avatar,
+          title: group.name,
+        })
+      }
+    })
+
+    // 会话集合
+    const selectedConversation = deluser.length
+      ? []
+      : (recentSessionGroups.children || [])
+          .filter((item) => selectedUserIdsSet.has(item.id))
+          .map((item) => {
+            const { id, avatar, nickname } = item
+
+            return {
+              id,
+              avatar,
+              title: nickname,
+            }
+          })
+
+    const selectedUser = [...arr, ...newSelectGroupChats, ...selectedConversation]
+    // 过滤重复数据
+    const confirmUser = getUserMergeNoRepeat<{
+      disableStatus?: UserDisableStatus
+      id: EntityId
+      avatar: string
+      title: string
+    }>(selectedUser)
+
+    return confirmUser
+  }, [selectedUserIds, users])
+
+  const confirmStatus = useMemo(() => {
+    const userDifferenceValue = selectedUserIds.length - defaultSelected.length
+
+    return minimumSelectedUserCount !== undefined && userDifferenceValue < minimumSelectedUserCount
+  }, [selectedUserIds, defaultSelected, minimumSelectedUserCount])
+
+  // 确认选择用户
+  const onSelectConfirm = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      const userList = users.filter(({ id }) => selectedUserIds.includes(id))
+
+      const selectedGroupChatDatas = (groups || []).filter((item) => selectedUserIds.includes(item.id))
+      const newSelectGroupChats = (selectedGroupChatDatas || []).map((item) => {
+        const { id, avatar, name } = item
+
+        return {
+          id,
+          avatar,
+          nickname: name,
+          username: name,
+          type: "GROUP",
+        }
+      })
+      const confirmUsers = [...userList, ...newSelectGroupChats]
+
+      if (!confirmUsers.length) {
+        let promptText
+
+        if (formType === USER_SELECTION_FORM_TYPE.mass_sender) {
+          promptText = t("好友或群组关系发生变化，请重新选择")
+        } else {
+          promptText = t("好友关系发生变化，请重新选择")
+        }
+
+        // Toast 提示
+        toast(promptText)
+        // 关闭弹框
+        onCancel && onCancel()
+
+        return
+      }
+
+      onConfirm?.(confirmUsers)
+    },
+    [onConfirm, selectedUserIds, users, defaultSelected],
+  )
+
+  async function selectionDataChange(ids: (number | string)[]) {
+    setSelectedUserIds([...ids])
+  }
+
+  useEffect(() => {
+    // 初始化清空选中状态
+    Storage.set("userSelectionModalOpenType", "")
+  }, [])
+
+  const RenderElement = {
+    Search: <SearchInput placeholder={t("搜索占位符")} onChange={onChange} />,
+    CheckedUsersCount: (
+      <>
+        {t("用户选择对话框已选择标题")}
+        <Grid color="text.foreground" typography="smaller">
+          {t(`选择人数格式化_${selectedUserIds.length === 1 ? "单数" : "复数"}`, {
+            count: integratedData.length,
+          })}
+        </Grid>
+      </>
+    ),
+    GroupUsers: formType && [1, 2, 3].includes(formType) && (
+      <SelectionUserGroup
+        title={title}
+        data={groupUsersDatas}
+        selectedUserIds={selectedUserIds}
+        searchValue={searchValue}
+        formType={formType}
+        selectionDataChange={selectionDataChange}
+        defaultSelected={defaultSelected}
+        deluser={deluser}
+      />
+    ),
+    CheckedMembers: (
+      <MembersGridList
+        isSmallScreen={isPlatformMobile}
+        defaultSelected={defaultSelected}
+        members={integratedData}
+        onDelete={unSelect}
+      />
+    ),
+    OnOkBtn: (
+      <Button color="PRIMARY" onClick={onSelectConfirm} disabled={confirmStatus || loading} loading={loading}>
+        {t("确定")}
+      </Button>
+    ),
+    OnCancelBtn: (
+      <Button
+        color="SECONDARY"
+        onClick={(e: React.MouseEvent) => {
+          e.stopPropagation()
+          onCancel()
+        }}
+      >
+        {t("取消")}
+      </Button>
+    ),
+  }
+
+  if (isPlatformMobile) {
+    return (
+      <Modal
+        width="100%"
+        maxWidth={"100%"}
+        height="calc(100% - 40px)"
+        anchorX={0}
+        anchorY={0}
+        offsetY={40}
+        display="flex"
+        {...modalProps}
+      >
+        <Grid container flex={1} flexDirection="column" flexWrap="nowrap">
+          <MobileActionTitle title={navTitle} isShowBack={true} onBack={onCancel}>
+            {RenderElement.OnOkBtn}
+          </MobileActionTitle>
+          <Grid container px={16} pt={10}>
+            {RenderElement.Search}
+          </Grid>
+          {!!integratedData.length && (
+            <Grid pt={12}>
+              <Grid
+                px={20}
+                container
+                alignItems="center"
+                justifyContent="space-between"
+                color="common.foreground"
+                typography="common"
+              >
+                {RenderElement.CheckedUsersCount}
+              </Grid>
+              {/* 默认展示两行，一行的高度为73=内容高度(59)+paddingTop(14) */}
+              <Grid maxHeight={146} height={Math.ceil(integratedData.length / 5) * 73}>
+                {RenderElement.CheckedMembers}
+              </Grid>
+            </Grid>
+          )}
+          {RenderElement.GroupUsers}
+        </Grid>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal width={560} height={420} placementX="CENTER" placementY="MIDDLE" display="flex" {...modalProps}>
+      <Grid container flexShrink={0} flexDirection="column" flexWrap="nowrap" width={280}>
+        <Grid container px={20} pt={16} pb={10}>
+          {RenderElement.Search}
+        </Grid>
+        {RenderElement.GroupUsers}
+      </Grid>
+      <Grid
+        container
+        flexGrow={1}
+        flexDirection="column"
+        flexWrap="nowrap"
+        borderLeft={1}
+        borderColor="usersSelectionModal.border"
+      >
+        <Grid
+          container
+          flexShrink={0}
+          alignItems="center"
+          justifyContent="space-between"
+          height={50}
+          pl={19}
+          pr={20}
+          color="common.foreground"
+          bgcolor="usersSelectionModal.background"
+          typography="common"
+        >
+          {RenderElement.CheckedUsersCount}
+        </Grid>
+        <Grid flexGrow={1} sx={{ overflowY: "auto" }}>
+          {RenderElement.CheckedMembers}
+        </Grid>
+        <Grid>{addonNode}</Grid>
+        <Grid container justifyContent="flex-end" p={20} gap={20}>
+          {RenderElement.OnCancelBtn}
+          {RenderElement.OnOkBtn}
+        </Grid>
+      </Grid>
+    </Modal>
+  )
+}

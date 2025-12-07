@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-hans">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 腾讯云验证码程序依赖(必须)。请勿修改以下程序依赖，如通过其他手段规避加载，会导致验证码无法正常更新，对抗能力无法保证，甚至引起误拦截。 -->
+    <script async src="https://ca.turing.captcha.qcloud.com/TCaptcha-global.js" type="text/javascript"></script>
+    <!-- 阿里云验证码 - 集成主JS -->
+    <script
+      async
+      src="https://o.alicdn.com/captcha-frontend/aliyunCaptcha/AliyunCaptcha.js"
+      type="text/javascript"
+    ></script>
+    <title></title>
+    <style>
+      button {
+        background-color: unset;
+        border: none;
+      }
+
+      input,
+      textarea {
+        cursor: text;
+        background-color: unset;
+        outline: none;
+        border: none;
+        resize: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      img {
+        display: inline-block;
+        pointer-events: none;
+      }
+
+      a {
+        text-decoration: none;
+      }
+
+      input[type="password"]::-ms-reveal {
+        display: none;
+      }
+
+      input:focus {
+        border: none;
+      }
+
+      [data-webkit-app-region-drag="true"] {
+        -webkit-app-region: drag;
+      }
+
+      [data-webkit-app-region-drag="false"] {
+        -webkit-app-region: no-drag;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      :root {
+        --traffic-light-size: 12px;
+        --traffic-light-gap: 8px;
+        --traffic-light-padding: 16px;
+      }
+
+      .window-management {
+        display: none;
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 1000000;
+        padding: var(--traffic-light-padding);
+        gap: var(--traffic-light-gap);
+      }
+
+      .window-management-button {
+        width: var(--traffic-light-size);
+        height: var(--traffic-light-size);
+        border-radius: 100%;
+        -webkit-app-region: no-drag;
+      }
+
+      .window-management-button.close {
+        background: #ff3b30 url("./public/windowClose.svg") no-repeat center;
+      }
+
+      .window-management-button.minimize {
+        background: #ffcc00 url("./public/windowMinimize.svg") no-repeat center;
+      }
+
+      .window-management-button.maximize {
+        background: #34c759 url("./public/windowMaximize.svg") no-repeat center;
+        background-size: 8px;
+      }
+
+      /* 腾讯验证弹框 */
+      #tcaptcha_transform_dy {
+        transform: scale(0.8);
+      }
+
+      /* 阿里云验证弹框 */
+      #aliyunCaptcha-window-popup.window-show,
+      #aliyunCaptcha-window-popup.aliyunCaptcha-show {
+        transform: translate(-50%, -50%) scale(0.9);
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="traffic-light-root" class="window-management">
+      <button class="window-management-button close" onclick="window.close()"></button>
+      <button
+        class="window-management-button minimize"
+        onclick="window.__ELECTRON_CONTEXT_BRIDGE__.minimize()"
+      ></button>
+      <button
+        id="maximize-button"
+        class="window-management-button maximize"
+        onclick="window.__ELECTRON_CONTEXT_BRIDGE__.toggleMaximize()"
+        style="display: none"
+      ></button>
+    </div>
+    <!-- <div id="onlineType" hidden></div> -->
+    <div id="root"></div>
+    <!-- 阿里云验证码 -->
+    <div hidden id="captcha-element"></div>
+    <div hidden id="captcha-button"></div>
+    <script>
+      document.addEventListener("contextmenu", (event) => event.preventDefault())
+      if (window.__ELECTRON_CONTEXT_BRIDGE__) {
+        document.getElementById("traffic-light-root").style.display = "flex"
+      } else {
+        document.getElementById("root").setAttribute("style", "border-radius: unset;")
+      }
+    </script>
+<!--    <script src="https://cdn.jsdelivr.net/npm/react-scan/dist/auto.global.js"></script>-->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

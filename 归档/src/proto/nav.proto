@@ -1,0 +1,39 @@
+syntax = "proto3";
+option java_package = "com.zlc.nav.protobuf.message";
+option java_outer_classname = "Message";
+option java_multiple_files = true;
+option go_package = "./;pb";
+
+
+message NavMessage {
+  enum DataType {
+    navAuth = 0;    //认证消息
+    navAuthAck = 1;    //认证回执消息
+  }
+  DataType data_type = 1; //消息类型
+  //oneof表示多个当中有一个被赋值
+  oneof dataBody {
+    //下面类型同一时刻只能出现一个
+    Auth auth = 2;
+    AuthAck authAck = 3;
+  }
+}
+
+message Auth {
+  string appkey = 1; // 企业号
+  int64 timestamp = 2; // 13位UTC时间戳
+  string sn = 3;  // 设备sn码
+  string nonce = 4; // 随机字符串
+  int32 appType = 5; // app类型 0:公共打包 1:独立打包
+  string sign = 6; // appkey+timestamp+sn+nonce+appType AES加密
+}
+
+message AuthAck {
+  int64 code = 1; // 状态码 200 成功 401 企业号不存在 402 解密失败 403 IP被封禁 404 设备被封禁 501 服务端异常
+  string message = 2; // 消息内容
+  NavData data = 3; // 导航数据
+}
+// 导航数据
+message NavData {
+  string navEncryptStr = 1; // 导航加密字符串
+}

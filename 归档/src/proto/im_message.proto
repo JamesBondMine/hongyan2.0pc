@@ -1,0 +1,1093 @@
+syntax = "proto3";
+option java_package = "com.lindoo.imsdk.proto.message";
+option java_outer_classname = "Message";
+option java_multiple_files = true;
+
+message IMMessage {
+  enum DataType {
+    IMAuthMessage = 0;    //认证消息
+    IMAuthMessageAck = 1;    //认证回执消息
+    IMChatMessage = 2;    //聊天消息
+    IMChatMessageACK = 3;    //聊天服务器回执消息
+    IMChatMessageToACK = 4;    //聊天客户端回执消息
+    IMPingMessage = 5;    //Ping消息
+    IMPongMessage = 6;    //Pong消息
+    IMOffLineMessage = 7;    //下线消息
+    IMServerMessage = 8;    //系统通知消息
+  }
+  DataType data_type = 1; //消息类型
+  //oneof表示多个当中有一个被赋值
+  oneof dataBody {
+    //下面三个类型同一时刻只能出现一个
+    IMChatMessage chatMessage = 2;
+    IMChatMessageACK chatMessageAck = 3;
+    IMChatMessageToACK chatMessageToACK = 4;
+    IMAuthMessage authMessage = 5;
+    IMAuthMessageACK authMessageAck = 6;
+    IMPingMessage pingMessage = 7;
+    IMPongMessage pongMessage = 8;
+    IMOffLineMessage offLineMessage = 9;
+    IMServerMessage serverMessage = 10;
+  }
+}
+//多条消息
+message IMChatMessageList {
+  repeated IMChatMessage iMChatMessage = 1;//消息集合
+  repeated ToMessage to_message = 2;//消息详情
+  string source = 3;//来源信息(ANDROID/IOS/WEB/IOT/PC)
+}
+//转发消息详情
+message ToMessage {
+  ChatType chat_type = 1; //消息类型 0：单聊消息 1：群聊消息
+  string to = 2;//接收者的ID，当消息类型为单聊消息是，该字段表示用户UID，当消息类型为群聊消息是，该字段表示群ID
+  repeated string msg_id = 3;//消息ID，由客户端生成
+}
+//用户聊天类型
+enum ChatType{
+  SingleChat = 0;    //单聊消息
+  GroupChat = 1;    //群聊消息
+  OpenChat = 2;    //开放消息
+  GroupHair = 3;   //群发助手
+  SystemNotice = 4;//系统公告（包含欢迎语）
+  ServerChat = 5; //系统消息，对于serverMessage
+  NetCallChat = 6;//音视频消息
+}
+//消息类型
+enum MessageType{
+  Text = 0;    //文本消息
+  Image = 1;    //图片消息
+  Audio = 2;    //音频消息
+  Video = 3;    //视频消息
+
+}
+//下线消息
+message IMOffLineMessage {
+  string msg_id = 1;    //消息ID
+  string user_id = 2;    //用户ID
+  string source = 3;    //来源信息(ANDROID/IOS/WEB/IOT/PC)
+}
+//Ping消息
+message IMPingMessage {
+  string msg_id = 1;    //消息ID
+  string user_id = 2;    //用户ID
+}
+//Pong消息
+message IMPongMessage {
+  string msg_id = 1;    //消息ID
+  string user_id = 2;    //用户ID
+}
+//授权消息
+message IMAuthMessage {
+  string msg_id = 1;    //消息ID(前端消息ID)
+  string user_id = 2;    //用户ID
+  string token = 3;    //登录Token
+  string login_ip = 4;    //登录外网IP
+  string device_type = 5;    //设备类型:IOS,ANDROID,WEB... 逐步替换掉source
+  string device_uuid = 6;    //设备的唯一标识 逐步替换掉device
+  string org_name = 7;
+  string platform = 8; //PC的具体平台，MAC/WINDOWS
+  string version_number = 9; //客户端版本号
+}
+//授权消息回执
+message IMAuthMessageACK {
+  string msg_id = 1;    //回执消息ID
+  string user_id = 2;    //用户ID
+  int64 code = 3;    //状态码
+  string message = 4;    //消息提示
+  string ack_msg_id = 5;    //消息ID(前端消息ID)
+  string session_id = 6; //sessionId 每次建立连接时唯一uuid
+}
+//服务器ACK消息
+message IMChatMessageACK {
+  string msg_id = 1;    //回执消息ID
+  string ack_msg_id = 2;    //消息ID(前端消息ID)
+  string s_msg_id = 3;    //消息ID(服务消息ID)
+  ChatType c_type = 4;    //聊天类型
+  int64 send_time = 5;    //发送时间
+  string session_id = 6; //sessionId 每次建立连接时唯一uuid
+}
+//聊天消息
+message IMChatMessage {
+  //消息内容类型
+  enum MessageType {
+    //基础聊天类消息
+    TextMessage = 0;    //文本消息
+    ImageMessage = 1;    //图片消息
+    VideoMessage = 2;    //视频消息
+    GEOMessage = 3;    //地理定位
+    VoiceMessage = 4;    //音频消息
+    FileMessage = 5;    //文件消息
+    CardMessage = 6;    //名片消息
+    SharkUrl = 7;    //分享链接
+    BackMessage = 8;    //撤回消息
+    DelMessage = 9;    //删除消息
+    AtMessage = 10;   //@用户消息(该消息为特殊消息，前后端一起定义)
+    CustomMessage = 11;   //自定义消息(该消息内容传输为JSON,消息接收使用文本类型对象解析即可)
+    StickersMessage = 12;   //表情消息
+    HaveReadMessage = 13;   //已读消息
+    BilateralDel = 15;   //双向删除
+    GroupNotice = 16;   //群组公告消息
+    GroupShock = 17;   //群震消息
+    ForwardMessage = 18;//转发消息
+    SystemMessage = 19; //系统消息
+    NetCallMessage = 20; //音视频通话消息
+    GameStickersMessage = 21; //游戏表情
+    RedPacketMessage = 22; //红包消息
+  }
+  string msg_id = 1;    //消息ID(前端消息ID)
+  string from = 2;    //发送者(用户ID)
+  string nick = 3;    //发送者昵称
+  string to = 4;    //接受者(用户ID/群组ID)
+  //消息体(前端自定义,除特殊消息外服务端不进行处理)
+  oneof body{
+    TextMessage textMessage = 5;
+    ImageMessage imageMessage = 6;
+    VideoMessage videoMessage = 7;
+    GEOMessage geoMessage = 8;
+    VoiceMessage voiceMessage = 9;
+    FileMessage fileMessage = 10;
+    CardMessage cardMessage = 11;
+    SharkUrl sharkUrl = 12;
+    BackDelMessage backDelMessage = 13;
+    AtMessage atMessage = 14;
+    CustomMessage customMessage = 15;
+    StickersMessage stickersMessage = 26;
+    HaveReadMessage haveReadMessage = 27;
+    GroupNotice groupNotice = 28;
+    GroupShock  groupShock = 30;
+    ForwardMessage forwardMessage =35;
+    NoticeMessage   systemMessage = 36;
+    NetCallMessage netCallMessage = 37;
+    GameStickersMessage gameStickersMessage = 38;
+    RedPacketMessage redPacketMessage = 41;
+  }
+  ChatType c_type = 16;   //聊天类型
+  MessageType m_type = 17;   //消息类型
+  string icon = 18;   //发送者头像
+  bool is_ack = 19;   //是否需要回执(true/false,该值必传)
+  bool is_encry = 20;   //是否加密(true/false,默认false)
+  int64 snapchat = 21;   //阅后即焚时间戳(默认0)
+  int64 send_time = 22;   //发送时间
+  string s_msg_id = 23;   //消息ID(服务消息ID)
+  string to_source = 24;   //发送的设备(服务端使用，前端不用传递和使用)
+  string to_uid = 25;   //发送的用户(服务端使用，前端不用传递和使用)
+  string reference_msg_id = 31; //引用的消息id（引用时候传入，未引用则不传）
+  string device_type = 32; //消息发送者的设备类型
+  string device_uuid = 33; //消息发送者的设备唯一标识
+  string session_id = 34;  //会话建立后返回的唯一标识
+  string to_channel = 39;  //发送的频道(服务端使用，前端不用传递和使用)
+  bool is_grouphair = 40; // 是否群发
+}
+
+message NetCallMessage{
+  string room_create_user = 1; //创建房间的用户
+  string call_id = 2; //通话id
+  string room_id = 3; //房间ID
+  string token = 4; //鉴权token
+  int32 call_type = 5; // 通话类型1:语音通话，2:视频通话
+  int32 timeout = 6; //超时时间 默认秒
+  int32 chat_type = 7; //聊天类型，1单聊类型，2群聊类型
+  int32 status = 8; //通话状态，1:发起，2:取消，3:超时未应答，4:拒绝，5:挂断，6:接受，7:通话中断,8:其他设备已接听，9:邀请加入，10：主动加入，11:结束
+  int32 duration = 9; //单聊通话时长
+  repeated string room_users = 11; //群聊：房间成员
+  repeated string operation_users = 12; //操作用户ID
+  //
+
+
+}
+
+
+//转发消息
+message ForwardMessage{
+  int32 type = 1;    //转发消息类型（微信在转发时有 单聊转发和群聊转发）
+  string title = 2;    //转发标题
+  repeated IMChatMessage  messageList =3; //消息列表;
+}
+
+
+message GroupNotice {
+  string content = 1; //文本信息
+  string notice_id = 2; //公告id
+  string ext = 3; //拓展字段
+  string trans_content = 4; //翻译文本信息
+}
+//群震消息
+message GroupShock{
+  string bubble_message = 1;    //气泡消息
+  string top_message = 2;    //弹框消息
+  string group_name = 3;    //群组名称
+  string owner_name = 4;    //群主名称
+  string group_id = 5;    //群组 ID
+}
+//已读消息
+message HaveReadMessage{
+  repeated string s_msg_id = 1;    //已读的消息服务端ID集合
+  string ext = 2;    //扩展字段
+}
+//自定义消息
+message CustomMessage{
+  string content = 1;    //文本内容
+  int32 type = 2;    //类型 1:群公告消息
+  string ext = 3;    //扩展字段
+}
+//表情消息
+message StickersMessage {
+  int32 height = 1;    //图片高度
+  int32 width = 2;    //图片宽度
+  int64 size = 3;    //图片大小
+  string name = 4;    //文件名字
+  string id = 5;    //表情的唯一键
+  string thumb_img = 6;//表情缩略图url
+  string img = 7;    //表情原图url
+  bool is_stickers_set = 8;    //是否是包情包
+  string ext = 9;    //扩展字段
+}
+//文本消息
+message TextMessage{
+  string content = 1;    //文本内容
+  string ext = 2;    //扩展字段
+  string translate = 3; //翻译内容
+}
+//图片消息
+message ImageMessage{
+  int32 height = 1;    //图片高度
+  int32 width = 2;    //图片宽度
+  int64 size = 3;    //图片大小
+  string name = 4;    //文件名字
+  string i_img = 5;  //图片缩略图
+  string ext = 6;    //扩展字段
+}
+//视频消息
+message VideoMessage{
+  int64 length = 1;    //视频长度
+  string name = 2;    //视频名称
+  string c_img = 3;    //视频封面图
+  int32 c_height = 4;    //视频封面图高度
+  int32 c_width = 5;    //视频封面图宽度
+  string ext = 6;    //扩展字段
+}
+//地理定位
+message GEOMessage{
+  string lng = 1;    //维度
+  string lat = 2;    //精度
+  string name = 3;    //地理名称
+  string c_img = 4;    //地理封面图
+  int32 c_height = 5;    //地理封面图高度
+  int32 c_width = 6;    //地理封面图宽度
+  string ext = 7;    //扩展字段
+  string details = 8;    //地理位置详情
+}
+//音频消息
+message VoiceMessage{
+  int32 length = 1;    //音频长度
+  string name = 2;    //音频名称
+  string ext = 3;    //扩展字段
+}
+//文件消息
+message FileMessage{
+  int64 size = 1;    //文件大小
+  string name = 2;    //文件名称
+  string ext = 3;    //扩展字段
+  string path = 4;   //文件path
+  string type = 5;   //文件类型
+}
+//名片消息
+message CardMessage{
+  string url = 1;    //名片访问地址
+  string name = 2;    //名片名称
+  string userId = 3;  // 用户ID
+  string headPicUrl = 4;//头像地址
+  string nickName = 5; //用户昵称
+  string userName = 6; // 用户名
+  string ext = 7;    //扩展字段
+
+}
+//分享链接
+message SharkUrl{
+  string url = 1;    //访问地址
+  string title = 2;    //标题
+  string logo = 3;    //地址logo
+  string ext = 4;    //扩展字段
+}
+//撤回消息、删除消息
+message BackDelMessage{
+  string s_msg_id = 1;    //撤回的消息服务端ID
+  string ext = 2;    //扩展字段
+  int32 inform_switch = 3;// 群消息通知 0:开启群消息通知，1客户端群管理关闭群提示状态 2:管理后台关闭的群消息通知状态
+  repeated string inform_uid = 4;// 需要显示通知的用户ID
+}
+//@用户消息(该消息为特殊消息，前后端一起定义)
+message AtMessage{
+  string content = 1;    //内容
+  repeated AtInfo at_info = 2;    //@人信息
+  string ext = 3;    //扩展字段
+  string translate = 4; //翻译内容
+}
+message AtInfo{
+  string u_id = 1;    //用户ID
+  string u_nick = 2;    //用户昵称
+}
+//表情消息
+message GameStickersMessage {
+  int32 type = 1;    //类型 - type 1:石头剪刀布  2:色子
+  string result = 2; // 结果信息
+  string ext = 3;    //扩展字段
+}
+//发红包消息
+message RedPacketMessage {
+  string send_user_id = 1; //发红包用户ID
+  string send_user_name = 2;   //发红包用户昵称
+  int32 type = 3;  //红包类型 1:专属红包  2:碰运气红包 3:等额红包
+  string red_packet_remark = 4;   //红包备注
+  string exclusive_user_id = 5;   //专属红包指定用户Id
+  string exclusive_user_name = 6; //专属红包指定用户名称
+  string red_packet_id = 7;
+}
+
+
+
+message IMServerMessage {
+  enum ServerMsgType {
+    //系统通知类消息
+    NoticeMessage = 0;    //公告消息  该消息只转发给平台所有用户
+    RegisterWelcomeMessage = 1;    //注册欢迎语 转发给刚注册的某一个人
+    SynchroMessage = 2;    //同步类消息
+    ChatMessage = 3;    //服务端代发聊天消息
+    DelMsgMessage = 4;    //删除消息记录
+    AuthorityMessage = 5;    //用户权限检查消息
+    UpdateSensitiveWordMessage = 6;    //更新敏感词列表
+    UserTranslateConfigUploadMessage = 7; // 用户翻译配置上传消息
+
+    RoleChangeMessage = 8;
+    //好友通知类消息
+    FriendInviteMessage = 101;   //邀请好友  该消息只转发给接收申请的用户
+    FriendConfirmMessage = 102;   //好友确认  该消息只转发给发起申请的用户
+    FriendDelMessage = 103;   //好友删除  该消息只转发给被删除的好友用户
+    FriendSayMessage = 104;   //好友打招呼消息  该消息转发给好友双方
+    NullFriendMessage = 105;   //好友不存在 该消息转发给发送消息的用户
+    BlackFriendMessage = 106;   //好友黑名单 该消息转发给发送消息的用户
+
+    //群组通知类消息
+    CreateGroupMessage = 200;   //创建群组  该消息只转发给群主和所有邀请的群成员
+    JoinReqGroupMessage = 201;   //进群申请  该消息体只转发给群主及群管理员
+    JoinConfirmGroupMessage = 202;   //进群确认/进群通知  该消息体如果拒绝状态只转发给发送申请加入群聊的用户，如果同意该消息会转发给所有在线的群成员
+    OutGroupMessage = 203;   //退群消息  该消息只转发给在线的所有群成员
+    KickGroupMessage = 204;   //踢人消息  该消息只转发给在线的所有群成员
+    DelGroupMessage = 205;   //解散群组  该消息只转发给在线的所有群成员
+    TransferOwnerMessage = 206;   //转让群主  该消息只转发给在线的所有群成员
+    EstoppelGroupMessage = 207;   //群组禁言/解除禁言  该消息只转发给在线的所有群成员,该消息在群组禁言如果发送此消息会转发给某一个人
+    NoticeGroupMessage = 208;   //变更群组公告  该消息只转发给在线的所有群成员
+    LockAndNoGroupMessage = 209;   //锁定/解锁群组  该消息只转发给在线的所有群成员
+    NameGroupMessage = 210;   //变更群名称  该消息只转发给在线的所有群成员
+    AdminGroupMessage = 211;   //变更管理员 该消息只转发给在线的所有群成员
+    NoChatGroupMessage = 212;   //是否禁止私聊  该消息只转发给在线的所有群成员
+    JoinVerifyGroupMessage = 213;   //是否进群验证  该消息只转发给在线的所有群成员
+    InviteJoinRepGroupMessage = 214;   //邀请进群申请  该消息发送给群管理员
+    InviteConfirmGroupMessage = 215;   //邀请进群确认/邀请进群通知  该消息只转发给在线的所有群成员
+    MemberNoGroupMessage = 216;   //用户不在群内 该消息转发给发送消息的用户
+    NullGroupMessage = 217;   //群组不存在 该消息转发给发送消息的用户
+    GroupNoChatMessage = 218;   //群内以开启禁言 该消息转发给发送消息的用户
+    DelGroupNotice = 219;   //删除群公告 该消息转发给在线所有成员
+    SnapchatMessage = 220;   //阅后即焚 该消息转发给好友双方
+    GroupSingleForbidMessage = 221;   //群组单个成员禁言 该消息转发给禁言的用户、管理员以及群主
+    MemberGroupForbidMessage = 222;   //该成员在群内已被禁言 该消息转发给发送消息用户
+    BilateralDelMessage = 224;   //消息双向删除消息
+    ReCallNoticeMessage = 225;   //撤回系统公告
+    ShowGroupMemberMessage = 226;   //显示/隐藏群成员  该消息只转发给在线的所有群成员
+    GroupShockMessage = 229;   //群震忽略/进群消息
+    InviteJoinGroupNoFriendMessage = 230;   //邀请好友进群，但是好友不存在，该消息只转发给邀请加入的用户
+    AvatarGroupMessage = 231;   //变更群头像  该消息只转发给在线的所有群成员
+    ScheduleDeleteMessage = 232;   //定时删除消息推送 该消息转发给对方 或者是 群内成员
+    GroupHairMessage = 233; //群发助手消息 客户端不用处理
+    GroupIsAllowNetCallMessage = 234;   //是否禁止拨打音视频  该消息只转发给在线的所有群成员
+    SignInReminderMessage = 235;//签到消息
+    GroupMessageInform = 236; //群消息通知
+    InviteJoinGroupBlackFriendMessage = 237;   //邀请好友进群，邀请人被被邀请人拉黑
+    IsShowHistoryMessage = 238; // 是否可查看历史消息
+    UpdateGroupInformStatusForAdminSystem = 239; // 管理后台修改群消息通知
+    GroupCloseSearchUserMessage = 240; // 群关闭搜索用户消息
+    //系统单人命令消息
+    UserForcedOffline = 500;   //强制下线消息  发送给某个用户
+    UserPcLineStatus = 501;   //PC端上线/下线消息 发送给某个用户
+    FriendLineStatus = 502;   //好友上线/下线消息    发送给所有在线的好友
+    UserAccountClose = 507;   //用户注销，发给所有在线好友
+    UserOperationStatus = 511;     //操作指令发送
+
+    //聊天消息状态异常
+    ChatMessageError 	= 503; //发送时间与服务端差别过大
+    CustomEvent 		= 504; // 自定义事件消息
+    MsgHaveReadMessage 	= 505; //已读消息推送
+    UpdateMsgReads 		= 506; //更新消息的已读数，该消息转发给消息的阅读者 用于消息的阅读者更新多设备的已读数
+    SystemBan   		= 508; //系统封禁消息
+	  //分组管理消息
+    UserGroupsEventMessage   = 509; //分组管理消息
+    UserGroupUserEventMessage   = 510; //分组用户管理消息
+
+    // 会话变更消息
+    DialogReadTagChangeEventMessage  = 512; // 会话读标签变更消息
+    PaymentNoticeMessage = 513; // 支付通知消息
+    ReceiveRedPacketMessage = 514;
+
+    GroupAllForbidMessage = 515; // 群组全体禁言
+  }
+  string from = 1;    //发送者(用户ID) 0
+  string nick = 2;    //发送者昵称
+  string icon = 3;    //发送者头像
+  string to = 4;    //接受者用户ID
+  ServerMsgType s_msg_type = 5;    //消息类型
+  int64 send_time = 6;    //发送时间
+  string s_msg_id = 7;    //消息ID(服务消息ID)
+  string to_channel = 64;    //接收者频道
+  oneof messageBody{
+    //群组通知类消息
+    CreateGroupMessage createGroupMessage = 8;    //创建群组  该消息只转发给群主和所有邀请的群成员
+    JoinReqGroupMessage joinReqGroupMessage = 9;    //进群申请  该消息体只转发给群主及群管理员
+    JoinConfirmGroupMessage joinConfirmGroupMessage = 10;   //进群确认/进群通知  该消息体如果拒绝状态只转发给发送申请加入群聊的用户，如果同意该消息会转发给所有在线的群成员
+    OutGroupMessage outGroupMessage = 11;   //退群消息  该消息只转发给在线的所有群成员
+    KickGroupMessage kickGroupMessage = 12;   //踢人消息  该消息只转发给在线的所有群成员
+    DelGroupMessage delGroupMessage = 13;   //解散群组  该消息只转发给在线的所有群成员
+    TransferOwnerMessage transferOwnerMessage = 14;   //转让群主  该消息只转发给在线的所有群成员
+    GroupStatusMessage groupStatusMessage = 15;   //是否群组禁言/解除禁言、锁定/解锁群组、禁止私聊、进群验证、显示/隐藏群成员  该消息只转发给在线的所有群成员,该消息在群组禁言如果发送此消息会转发给某一个人
+    NoticeGroupMessage noticeGroupMessage = 16;   //变更群组公告  该消息只转发给在线的所有群成员
+    NameGroupMessage nameGroupMessage = 17;   //变更群名称  该消息只转发给在线的所有群成员
+    AdminGroupMessage adminGroupMessage = 18;   //变更管理员 该消息只转发给在线的所有群成员
+    AvatarGroupMessage avatarGroupMessage = 53;   //变更群头像 该消息只转发给在线的所有群成员
+    InviteJoinRepGroupMessage inviteJoinRepGroupMessage = 19;   //邀请进群申请  该消息发送给群管理员
+    InviteConfirmGroupMessage inviteConfirmGroupMessage = 20;   //邀请进群确认/邀请进群通知  该消息只转发给在线的所有群成员
+    GroupTipChatMessage groupTipChatMessage = 21;   //用户不在群内、群组不存在、群组以开启禁言、用户在群组内被禁言 该消息转发给发送消息的用户
+    GroupCloseSearchUserMessage groupCloseSearchUserMessage = 22;   //群关闭搜索用户消息
+    //好友通知类消息
+    FriendInviteMessage friendInviteMessage = 24;   //邀请好友  该消息只转发给接收申请的用户
+    FriendConfirmMessage friendConfirmMessage = 25;   //好友确认  该消息只转发给发起申请的用户
+    FriendDelMessage friendDelMessage = 26;   //好友删除  该消息只转发给被删除的好友用户
+    FriendSayMessage friendSayMessage = 27;   //好友打招呼消息  该消息转发给好友双方
+
+    //系统类消息
+    NoticeMessage noticeMessage = 28;   //公告消息  该消息只转发给平台所有用户
+    UserForcedOffline userForcedOffline = 29;   //强制下线消息  发送给某个用户
+    SynchroMessage synchroMessage = 30;   //同步类操作 发送给某个用户
+    RegisterWelcomeMessage registerWelcomeMessage = 31;   //注册欢迎语
+    ServerChatMessage serverChatMessage = 32;  //系统代发聊天消息
+    //后续增加的消息
+    DelGroupNotice delGroupNotice = 34;   //删除群公告
+    UserPcLineStatus userPcLineStatus = 35;   //PC端上线/下线消息
+
+    DelMsgMessage delMsgMessage = 36;   //系统删除聊天消息
+    SnapchatMessage snapchatMessage = 37;   //阅后即焚 该消息转发给好友双方
+    GroupSingleForbidMessage groupSingleForbidMessage = 38;   //群组单个成员禁言 	该消息转发给禁言的用户
+
+    FriendMessage friendMessage = 39;   //好友不存在
+    FriendLineStatus friendLineStatus = 40;   //好友在线状态消息
+
+    IMChatMessage chatMessage = 42;   //普通聊天消息
+    ReCallNoticeMessage reCallNoticeMessage = 43;   //系统公告撤回消息
+    //        RedPackServerMessage redPackServerMessage       = 44;   //红包系统通知
+    //        TransferServerMessage transferServerMessage     = 45;   //转账系统通知
+    GroupShockMessage groupShockMessage = 46;   //群震进群/忽略消息
+    ChatMessageError chatMessageError = 47;   //聊天消息错误状态
+    CustomEvent customEvent = 48;   //自定义事件消息
+    MsgHaveReadMessage msgHaveReadMessage = 50;   //消息已读推送
+    FriendBlackMessage friendBlackMessage = 51;   //好友拉黑消息 该消息只转发给触发消息的用户
+    InviteJoinGroupNoFriendMessage inviteJoinGroupNoFriendMessage = 52; //邀请加入群组，但是好友关系不存在的消息类型
+    UpdateMsgReads updateMsgReads = 54; // 更新消息的已读数，该消息转发给消息的阅读者 用于消息的阅读者更新多设备的已读数
+    ScheduleDeleteMessage scheduleDeleteMessage = 55;
+    GroupHairMessage groupHairMessage = 56;
+
+    UserAccountClose userAccountClose = 57;  //用户账号注销消息
+
+    CheckUserAuthority checkUserAuthority = 58;  //检查用户权限
+
+    SystemBannedMessage systemBannedMessage = 59;  //系统ban消息
+
+    UserGroupsEventMessage userGroupsEventMessage = 60; // 用户分组更新事件
+
+    UserGroupUserEventMessage userGroupUserEventMessage = 61; // 分组内用户更新事件
+    SignInReminderMessage  signInReminderMessage = 62; // 签到提醒消息
+    UserTranslateConfigUploadMessage userTranslateConfigUploadMessage = 63; // 用户翻译配置上传消息
+    InviteJoinGroupBlackFriendMessage inviteJoinGroupBlackFriendMessage = 65; //邀请加入群组，邀请人被被邀请人拉黑的消息类型
+    UserOperationStatus userOperationStatus = 66;     //操作指令
+    DialogReadTagChangeEventMessage dialogReadTagChangeEventMessage = 67;     //操作指令
+    PaymentNoticeMessage paymentNoticeMessage = 68; // 支付通知消息
+    ReceiveRedPacketMessage receiveRedPacketMessage = 69;
+
+    GroupAllForbidMessage groupAllForbidMessage = 70; //通知全体群成员 删除禁言用户记录刷新消息
+  }
+  string to_source = 33;   //接受者用户设备ID, 空:给所有设备发; -1234,负号开头是给其他设备发
+}
+message SignInReminderMessage{
+  string body = 1; //消息体
+}
+
+message GroupHairMessage {
+  int64 task_id = 1; //群发任务id
+}
+
+message SystemBannedMessage {
+  int32 banned_type = 1; // 封禁类型 1:用户，2:IP，3:设备
+  string target_id  = 2; // 目标用户或IP地址或设备编号
+  int32 operator_type = 3; //操作员类型 1:封禁，2：解封
+}
+
+message ScheduleDeleteMessage{
+  string user_id = 1; //修改人id
+  string user_nick = 2; //操作人昵称
+  int32 freq = 3; //定时删除的时间频率 多少天
+  ChatType chat_type = 4; //消息类型
+  string peer_uid = 5; //消息接受方id 用户id或者群组id
+  int32 type = 6; //类型 1是操作 2是执行
+}
+
+message FriendBlackMessage{
+  string f_uid = 1;    //好友用户ID
+  string msg_id = 2;    //消息ID
+  string s_msg_id = 3;    //消息ID
+  string reason = 4;    //扩展字段
+  int32  type = 5;    //拉黑类型，1代表本人拉黑，2代表对方拉黑
+}
+
+message MsgHaveReadMessage{
+  string msg_id = 1; //服务端SmsgId
+  ChatType chat_type = 2; //消息类型
+  int64 read = 3;  //读取的数量
+  int64 total = 4; //应该读取的人的数量
+  string c_msg_id = 5; // 客户端消息id
+}
+
+message UserTranslateConfigUploadMessage{
+  int64 id = 1; // 用户翻译配置id
+  int64 level = 2; // 级别：0：用户全局配置；1:会话级别
+  int64 translate_switch = 3; //发送配置翻译开关：0:关闭；1:打开
+  string dialogId = 4;  //会话ID
+  string channel = 5; //发送配置通道
+  string targetLang = 6; //发送配置目标语种
+  string channelName = 7; //发送配置通道名称
+  string targetLangName = 8; //发送配置目标语种名称
+  int64 receive_translate_switch = 9; //接收配置翻译开关：0:关闭；1:打开
+  string receive_channel = 10; //接收配置通道
+  string receive_target_lang = 11; //接收配置目标语种
+  string receive_channel_name = 12; //接收配置通道名称
+  string receive_target_lang_name = 13; //接收配置目标语种名称
+}
+
+message UpdateMsgReads{
+  string msg_id = 1; //服务端SmsgId
+  ChatType chat_type = 2; //消息类型
+  string r_uid = 3;//消息阅读者的UID
+
+}
+
+//自定义事件
+message CustomEvent {
+  string content = 1;    //JSON文本内容
+  int32 type = 2;    //自定义类型 101:PhoneCall 102:GroupCall
+  string ext = 3;    //扩展字段
+  ChatType c_type = 4; //聊天类型
+}
+
+//聊天消息错误状态
+message ChatMessageError{
+  string msg_id = 1;    //客户端消息ID
+  ChatType chat_type = 2;    //消息类型
+  string code = 3;    //错误状态
+  string message = 4;    //错误提示语
+}
+
+//群震进群/忽略消息
+message GroupShockMessage{
+  string group_id = 1;    //群组I
+  string user_id = 2;    //进群用户ID
+  string user_nick = 3;    //进群用户昵称
+  bool status = 4;    //进群/忽略状态（true/false）
+  string shock_id = 5;    //发起群震用户ID
+  string shock_nick = 6;    //发起群震用户昵称
+  string ext = 7;    //扩展字段
+}
+
+//系统公告撤回消息
+message ReCallNoticeMessage{
+  string sMsgId = 1; //公告的消息ID
+}
+
+//客户端ACK消息
+message IMChatMessageToACK {
+  string msg_id = 1;    //回执消息ID
+  string ack_msg_id = 2;    //消息ID(前端消息ID)
+  string s_msg_id = 3;    //消息ID(服务消息ID)
+  string from = 4;    //发送者(转发消息：源消息接受者用户ID)
+  string to = 5;    //接受者(转发消息：源消息发送者用户ID)
+  ChatType c_type = 6;    //聊天类型
+  string to_source = 7;   //接受者用户设备
+  string session_id = 8; //sessionId 每次建立连接时唯一uuid
+  string to_channel = 9; //channelId 每次建立连接时唯一uuid
+}
+//群内单个成员禁言
+message GroupSingleForbidMessage{
+  string from_uid = 1;    //发送者ID
+  string from_nick = 2;    //发送者昵称
+  string to_uid = 3;    //被禁言的用户UID
+  string to_nick = 4;    //被禁言的用户昵称
+  string gid = 5;    //群聊ID
+  int32 status = 6;    //是否开启禁言 0：关闭禁言 1：开启禁言
+  int64 expire_time = 7;    //开启禁言的时间（精度为 分钟）
+}
+//群内单人禁言删除通知全体群成员
+message GroupAllForbidMessage{
+  repeated string uid = 1;    //被删用户id集合
+  string gid = 2;    //群聊ID
+}
+//阅后即焚消息
+message SnapchatMessage{
+  string u_id = 1;    //用户ID
+  string u_nick = 2;    //用户昵称
+  string f_id = 3;    //好友用户ID
+  string f_nick = 4;    //好友用户昵称
+  int32 status = 5;    //是否开启阅后即焚 0：关闭阅后即焚 1：开启阅后即焚
+  int64 expire_time = 6;    //开启阅后即焚时的时间（精度为 毫秒）
+}
+
+//系统删除聊天消息
+message DelMsgMessage{
+  string from_uid = 1;    //发送者ID
+  string from_nick = 2;    //发送者昵称
+  string to_uid = 3;    //接受者ID
+  ChatType c_type = 4;    //聊天类型
+}
+//聊天消息
+message ServerChatMessage{
+  enum MessageType {
+    //基础聊天类消息
+    TextMessage = 0;    //文本消息
+    ImageMessage = 1;    //图片消息
+  }
+  string from_uid = 1;    //发送者ID
+  string from_nick = 2;    //发送者昵称
+  string from_icon = 3;    //发送者头像
+  string to_uid = 4;    //接受者ID
+  string content = 5;    //发送内容
+  ChatType c_type = 6;    //聊天类型
+  MessageType m_Type = 7;    //消息类型
+  int32 width = 8;    //图片宽
+  int32 high = 9;    //图片高
+}
+//创建群组消息
+message CreateGroupMessage {
+  string uid = 1;    //创建群用户ID
+  string nick = 2;    //创建群用户昵称
+  string gid = 3;    //群聊ID
+  string g_name = 4;    //群组名称
+  string g_header = 5;    //群头像
+  repeated UserInfo invite_uid = 6;   //邀请的用户信息
+  GroupInfo group_info = 7;    //群组基本配置信息
+  bool isSilence = 8;    // 是否静默消息（true/false）
+
+}
+//进群申请消息
+message JoinReqGroupMessage{
+  string uid = 1;    //申请进群的用户ID
+  string nick = 2;    //申请进群的用户昵称
+  string gid = 3;    //申请进入的群聊ID
+  string g_name = 4;    //群组名称
+  string reason = 5;    //申请进群理由
+}
+//进群确认/进群通知
+message JoinConfirmGroupMessage{
+  string uid = 1;    //申请进群的用户ID
+  string nick = 2;    //申请进群的用户昵称
+  string gid = 3;    //申请进入的群聊ID
+  string g_name = 4;    //群组名称
+  int32 status = 5;    //是否同意进群 1:同意进群 2:拒绝进群
+  string reason = 6;    //同意或者拒绝加入群聊理由
+}
+//退群消息
+message OutGroupMessage{
+  string uid = 1;    //申请退群用户ID
+  string nick = 2;    //申请退群用户昵称
+  string gid = 3;    //申请退出的群聊ID
+  string reason = 4;    //退出理由
+  int32  type = 5 ; // 1:正常用户退群，2:虚拟用户退群
+  int32 inform_switch = 6;// 是否关闭群消息通知 0:否，1是
+  repeated string inform_uid = 7;// 需要显示通知的用户ID
+}
+//踢人消息
+message KickGroupMessage{
+  string uid = 1;    //移除群聊的用户ID
+  string nick = 2;    //移除群聊的用户昵称
+  string operate_uid = 3;    //操作的用户ID
+  string operate_nick = 4;    //操作的用户昵称
+  string gid = 5;    //群聊ID
+  string reason = 6;    //移除理由
+  bool msg_del = 7;    //是否删除消息
+  int32 type = 8;// 1:正常用户退群，2:虚拟用户退群
+  int32 inform_switch = 9;// 是否关闭群消息通知 0:否，1是
+  repeated string inform_uid = 10;// 需要显示通知的用户ID
+
+}
+
+message InviteJoinGroupNoFriendMessage{
+  string uid = 1;    //操作的用户ID
+  string nick = 2;    //操作的用户昵称
+  string operate_uid = 3;    //非好友的用户ID
+  string operate_nick = 4;    //非好友的用户昵称
+  string gid = 5;    //群聊ID
+}
+message InviteJoinGroupBlackFriendMessage{
+  string uid = 1;    //邀请人用户ID
+  string nick = 2;    //邀请人用户昵称
+  string operate_uid = 3;    //被邀请人用户ID
+  string operate_nick = 4;    //被邀请人用户昵称
+  string gid = 5;    //群聊ID
+}
+
+//解散群组
+message DelGroupMessage{
+  string uid = 1;    //解散群聊的用户ID
+  string nick = 2;    //解散群聊的用户昵称
+  string gid = 3;    //群聊ID
+  string g_name = 4;    //群组名称
+  string reason = 5;    //解散群组理由
+}
+//转让群主
+message TransferOwnerMessage{
+  string uid = 1;    //新群主用户ID
+  string nick = 2;    //新群主用户昵称
+  string gid = 3;    //群聊ID
+  string reason = 4;    //转让理由
+  string old_uid = 5;     //老群主用户ID
+  string old_nick = 6;     //老群主用户昵称
+  int32 inform_switch = 7;// 是否关闭群消息通知 0:否，1是
+  repeated string inform_uid = 8;// 需要显示通知的用户ID
+}
+//是否群组禁言/解除禁言、锁定/解锁群组、禁止私聊、进群验证
+message GroupStatusMessage{
+  string uid = 1;    //禁言或解除禁言的用户ID
+  string nick = 2;    //禁言或解除禁言的用户昵称
+  string gid = 3;    //群聊ID
+  int32 status = 4;    //是否禁言 1:开启 2:关闭
+  string reason = 5;    //开启或关闭禁言理由
+  int32 type = 6;    // 1群组禁言  2显示/隐藏群成员理由  3发送锁定/解锁群组消 4发送是否禁止私聊消息 5发送是否进群验证消息 6发送是否禁止音视频通话 7 发送群消息通知 8 新成员是否可查看历史消息
+}
+//变更群组公告
+message NoticeGroupMessage{
+  string uid = 1;    //发布群公告的用户ID
+  string nick = 2;    //发布群公告的用户昵称
+  string gid = 3;    //群聊ID
+  string notice = 4;    //群组公告
+  string noticeId = 5;    //群组公告ID
+  string noticeUuid = 6;    //群组公告UUID
+  string u_header = 7;    //创建/修改人头像
+  int32 is_top = 8; //是否置顶
+  int32 is_sendMsg = 9; //是否发送一条公告类消息
+  string trans_notice = 10;    //翻译群组公告
+}
+//变更群名称
+message NameGroupMessage{
+  string uid = 1;    //改变群名称的用户ID
+  string nick = 2;    //改变群名称的用户昵称
+  string gid = 3;    //群聊ID
+  string g_name = 4;    //新的群名称
+}
+
+//变更群头像
+message AvatarGroupMessage{
+  string uid = 1;    //改变群名称的用户ID
+  string nick = 2;    //改变群名称的用户昵称
+  string gid = 3;    //群聊ID
+  string g_avatar = 4;    //新的群头像
+}
+
+// 群关闭搜索用户消息
+message GroupCloseSearchUserMessage{
+  string g_id = 1; // 群id
+  int32 close_search_user = 2; //关闭搜索用户 0:否 1:是
+}
+
+
+
+
+//变更管理员
+message AdminGroupMessage{
+  string uid = 1;    //增加或减少的管理员用户ID
+  string nick = 2;    //增加或减少的管理员用户昵称
+  string operate_uid = 3;    //操作的用户ID
+  string operate_nick = 4;    //操作的用户昵称
+  string gid = 5;    //群组ID
+  int32 type = 6;    //增加或删除操作类型 1:增加 2:减少
+  string reason = 7;    //操作理由
+  repeated UserInfo admin_info = 8;    //管理员用户信息数组
+  int32 inform_switch = 9;// 是否关闭群消息通知 0:否，1是
+  repeated string inform_uid = 10;// 需要显示通知的用户ID
+}
+
+//邀请进群申请
+message InviteJoinRepGroupMessage{
+  string uid = 1;    //邀请的用户ID
+  string nick = 2;    //邀请的用户昵称
+  repeated UserInfo invite_uid = 3;    //被邀请的用户信息
+  string gid = 4;    //群聊ID
+  string g_name = 5;    //群名称
+  string reason = 6;    //邀请进群理由
+  string g_header = 7;    //群组头像
+}
+//邀请进群确认/邀请进群通知
+message InviteConfirmGroupMessage{
+  string uid = 1;    //邀请的用户ID
+  string nick = 2;    //邀请的用户昵称
+  repeated UserInfo invite_uid = 3;    //被邀请的用户信息
+  string confirm_uid = 4;    //确认的用户ID
+  string confirm_nick = 5;    //确认的用户昵称
+  string gid = 6;    //群聊ID
+  string g_name = 7;    //群名称
+  string reason = 8;    //邀请进群理由
+  int32 status = 9;    //确认状态 1:同意进群 2:拒绝进群
+  int32 type = 10;   //加群方式 5:系统拉虚拟用户入群，4:二维码邀请,2:链接邀请,3:邀请入群,1:面对面入群
+  string g_header = 11;    //群组头像
+  int32 inform_switch = 12;// 是否关闭群消息通知 0:否，1是
+  repeated string inform_uid = 13;// 需要显示通知的用户ID
+  bool isSilence = 14;    // 是否静默消息（true/false）
+}
+//用户不在群内、群组不存在、群组以开启禁言、用户在群组内被禁言
+message GroupTipChatMessage{
+  string gid = 1;    //群组ID
+}
+//删除群公告
+message DelGroupNotice{
+  string gid = 1;    //群组ID
+  string notice_id = 2;    //群组公告ID
+  string reason = 3;    //扩展字段
+  string uid = 4;    //删除群公告的用户ID
+  string nick = 5;   //删除群公告的用户昵称
+}
+//好友通知类消息
+//邀请好友
+message FriendInviteMessage{
+  string uid = 1;    //发起申请的用户ID
+  string f_uid = 2;    //好友用户ID
+  string f_nick = 3;    //好友用户昵称
+  string f_header = 4;    //好友用户头像
+  string reason = 5;    //申请成员好友理由
+  string hash_key = 6;    //md5（from_user_uid:be_user_uid）好友之前的md5
+}
+//好友确认好友确认
+message FriendConfirmMessage {
+  string uid = 1;    //发起确认的用户ID
+  string nick = 2;    //发起确认的好友昵称
+  string avatar_file_Name = 3;    //好友用户头像
+  string whatsUp = 4;    //个性签名
+  string type = 5;    //添加方式 1:扫码添加 2:搜索添加
+  string main = 6;    //用户邮箱
+  int32 sex = 7;    //用户性别 0:保密 1:男 2:女,
+  int32 live_status = 8;    //在线状态 1:在线 2:离线
+  string uuid = 9;    //用户UUID
+  string f_uid = 10;   //发起申请好友的用户ID
+  int32 status = 11;   //是否同意添加好友 1:同意添加好友 2:拒绝添加好友
+  string reason = 12;   //同意或者拒绝添加的理由
+  string nickPinyin = 13;    //发起确认的好友昵称拼音
+}
+//好友打招呼消息
+message FriendSayMessage{
+  string u_id = 1;    //用户ID
+  string u_icon = 2;    //用户头像
+  string u_nick = 3;    //用户昵称
+  string f_id = 4;    //好友用户ID
+  string f_icon = 5;    //好友用户头像
+  string f_nick = 6;    //好友用户昵称
+  string content = 7;    //打招呼内容
+  int32 status = 8; // 0：添加默认好友，1：正常添加
+}
+//好友删除
+message FriendDelMessage{
+  string uid = 1;    //发起删除好友的用户ID
+  string f_uid = 2;    //删除的好友用户ID
+  string reason = 3;    //删除好友理由
+}
+//好友不存在
+message FriendMessage{
+  string f_uid = 1;    //好友用户ID
+  string msg_id = 2;    //消息ID
+  string s_msg_id = 3;    //消息ID
+  string reason = 4;    //扩展字段
+}
+//系统类消息
+//公告消息
+message NoticeMessage{
+  string notice = 1;    //公告内容
+  string title = 2;    //标题
+  string images = 3;    //图片 多个图片以半角逗号（,）隔开
+}
+//强制下线消息
+message UserForcedOffline{
+  string uid = 1;    //用户ID
+  int32 type = 2;    //下线类型 1:账号异地登录,2:该账号被锁定,3:Token已过期,4:密码修改,5:APP要求下线,9:ip白名单变更强制下线，10:IP被锁定,11:设备被锁定,12当前账号在同一设备登录,强制下线,13: 账号信息发生变化，请重新登录
+  string message = 3;    //用户强制下线提示语
+}
+//注册欢迎语
+message RegisterWelcomeMessage{
+  string content = 1;    //注册欢迎语内容
+  string title = 2;    //标题
+  string images = 3;    //图片 多个图片以半角逗号（,）隔开
+}
+//用户PC端上线下线
+message UserPcLineStatus{
+  string uid = 1;    //用户ID
+  int32 status = 2;    //用户上线或下线（1：上线 2：下线）
+  string source = 3;    //设备类型 (PC/WEB/WINDOWS/MAC)
+  string ext = 4;    //扩展字段
+}
+//好友在线状态消息
+message FriendLineStatus{
+  string friendId = 1;    //好友ID
+  string userId = 2;    //用户ID
+  int32 status = 3;    //好友在线状态（1：在线 2：离线）
+  string source = 4;    //好友上线下线设备
+  string ext = 5;    //扩展字段
+}
+
+message UserAccountClose{
+	string userId = 1; //用户id
+	string optCloseUserId = 2;//操作注销的用户，当被系统管理员注销时，用于显示
+	int64 closeDateTime = 3;//注销时间
+	int32 accountCloseType = 4;//账号注销的类型，0:自己注销，1:被系统注销
+	string ext = 5; //扩展字段
+	string msgId = 6;  //客户端消息id
+	string sMsgId = 7; //服务端消息id
+}
+
+//操作指令
+message UserOperationStatus{
+  string userId = 1;    //用户ID
+  string operationType = 2;  //1=日志上报
+  int32 status = 3; // 1：开启 2：关闭
+  string ext = 4; //扩展字段
+}
+
+message CheckUserAuthority{
+  string userId = 1; //用户id
+  string msgId = 2;  //客户端消息id
+  string sMsgId = 3; //服务端消息id
+  string message = 4; //用户权限检查消息内容
+}
+
+//领取红包消息
+message ReceiveRedPacketMessage {
+  string receive_user_id = 1; //领取红包用户ID
+  string receive_user_name = 2;   //领取红包用户名称
+  string send_user_id = 3; //发红包用户ID
+  string send_user_name = 4;   //发红包用户名称
+  string red_packet_id = 5; //红包id
+  int32  target_type = 6;//目标类型 1:单聊 2:群聊
+  string target_id = 7;//目标ID u_id:g_id
+  bool all_receive_flag = 8;//全部领取完标志 true为全部领取完
+  int32 red_packet_type = 9;//红包类型  1: 专属红包, 2: 拼手气, 3: 等额红包"
+
+}
+
+
+//同步类型
+enum SynchroType{
+  UserHeader = 0;    //更新头像
+  UserNick = 1;    //更新昵称
+  UserUuid = 2;    //更新ID
+  UserSex = 3;    //更新性别
+  UserSign = 4;    //更新签名
+  NewMsgNoticeStatus = 5;    //全局新消息通知
+  VoiceStatus = 6;    //全局声音提示
+  ShockStatus = 7;    //全局震动
+  SessionTop = 8;    //会话列表置顶
+  SessionUnTop = 9;    //会话列表取消置顶
+  SessionDel = 10;   //会话列表删除
+  SessionRead = 11;   //会话列表标记为已读
+  SessionUnread = 12;   //会话列表标记为未读
+  FriendRemarks = 13;   //更新好友备注
+  FriendBlacklist = 14;   //好友加入黑名单
+  GroupMemberNick = 15;   //群内昵称修改
+  ChatMessageFree = 16;   //消息免打扰
+  StickersUpdate = 17; //表情包改变
+  AllReadMessage = 18; //会话列表全部已读
+  GroupCloseSearchUser = 19; //群关闭搜索用户
+}
+//性别类型
+enum SexType{
+  Secrecy = 0;    //保密
+  Man = 1;    //男
+  Women = 2;    //女
+}
+//同步消息体
+message SynchroMessage{
+  string content = 1;    //更新的内容数据（头像、昵称、签名、好友备注、群内昵称）
+  bool status = 2;    //状态(true:开,false:关)
+  ChatType c_type = 3;    //会话类型(0:单聊,1:群聊)
+  string session_id = 4;    //会话ID（好友ID、群聊ID、系统通知(sys-session)、支付小助手（pay-session））
+  SexType sex = 5;    //性别
+  SynchroType synchro_type = 6;    //同步类型
+  string ext = 7;    //扩展字段
+  string content_ext = 8;    //内容扩展字段（好友描述）
+}
+//用户基本信息
+message UserInfo{
+  string u_id = 1;    //用户ID
+  string u_nick = 2;    //用户昵称
+  string u_header = 3;    //用户头像
+}
+//群组基本信息
+message GroupInfo{
+  int64 create_time = 1;    //创建时间
+  string g_id = 2;    //群id
+  int32 g_status = 3;    //群状态-，0封禁，1正常,2已删除
+  int32 max_member_count = 4;    //群组最大人数
+  int32 msg_no_promt = 5;    //消息免打扰0:否1：是'
+  int32 msg_top = 6;   //消息是否置顶0：否1:是'
+  int32 is_group_chat = 7;   //全群是否禁言0：否1：是
+  int32 is_need_verify = 8;   //加群是否需要确认0：否1：是
+  int32 is_private_chat = 9;   //全群是否禁止私聊0：否1：是
+  int32 is_net_call = 10; //全群是否禁止音视频0:否1:是
+}
+
+//分组消息
+message UserGroupsEventMessage{
+     string ugUuid = 1; //分组唯一id
+     string ugName = 2;//分组名称
+     int32 operate = 3; //操作：-1:删除，1:添加，2:修改
+     int64 operateDateTime = 4;//分组操作时间
+     int32 ugOrder = 5; //分组排序
+     int32 ugType = 6; //分组类型  -1:默认分组，1:用户分组
+}
+
+//用户分组中的用户
+message UserGroupUserEventMessage{
+    string uguUserUid = 1;//用户id
+    string uguUgUuid = 2; //分组id
+    int32 operate = 3; //操作：-1:删除，1:添加，2:修改
+    int64 operateDateTime = 4;//操作时间
+}
+
+message DialogReadTagChangeEventMessage{
+  int32 readTag = 1; // 读标记
+  string peer_uid = 2; // 会话对方id 用户id或者群组id
+  ChatType chat_type = 3; // 聊天类型 0单聊 1群聊
+}
+
+
+//支付通知消息
+message PaymentNoticeMessage {
+  //消息类型
+  enum BizType {
+    DEFAULT = 0; // 占位 无效类型
+    SYS_RECHARGE = 1; // 系统充值
+    SYS_DEDUCTION = 2; // 系统扣减
+    RED_PACKET_SEND = 5; // 红包
+    RED_PACKET_RECEIVE = 6; // 红包收款
+    RED_PACKET_REFUND_IN = 8; // 红包退款
+    SIGN_IN = 9; // 签到
+    SIGN_DEDUCTION = 18; // 签到积分-系统扣款
+    SIGN_CLEAR = 19; // 签到积分-系统清除
+    POINT_EXCHANGE_OUT = 21; // 积分兑换-积分扣减
+    POINT_EXCHANGE_IN = 22; // 积分兑换-余额增加
+  }
+  string order_id         = 1; // 交易订单id
+  string amount           = 2; //交易金额
+  BizType bizType         = 3; //业务类型
+  int64 tradeTime         = 4; //交易时间 13位时间戳
+  string remarks          = 5; //备注 或 原因
+  string ext              = 6; //扩展字段，根据消息类型前后端一起定义
+  int32 status             = 7; // 交易状态 (0: 交易失败, 1: 交易成功, 2: 有退款)
+}
